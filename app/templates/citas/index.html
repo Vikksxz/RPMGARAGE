@@ -3,10 +3,41 @@
 {% block page_title %}Citas{% endblock %}
 {% block page_subtitle %}<p>{{ today_label }}</p>{% endblock %}
 {% block page_actions %}
-<a class="btn btn-primary" href="#">Añadir cita</a>
+<div class="row">
+  <form method="get" action="/">
+    <input class="day-picker" type="date" name="day" value="{{ selected_day }}" onchange="this.form.submit()">
+  </form>
+  <button class="btn btn-primary" type="button" onclick="openCreateModal()">Añadir cita</button>
+</div>
 {% endblock %}
 {% block content %}
-<div class="panel">
+<div class="stack">
+  <div class="panel" style="padding:16px;">
+    <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+      <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">ALTA RÁPIDA</strong>
+      <span class="muted">Crea cliente y vehículo antes de guardar la cita</span>
+    </div>
+    <div class="form-grid">
+      <form method="post" action="/citas/clientes" class="field">
+        <input type="hidden" name="day" value="{{ selected_day }}">
+        <label>Nuevo cliente</label>
+        <input name="full_name" placeholder="Nombre y apellidos" required>
+        <input name="phone" placeholder="Teléfono" required>
+        <div><button class="btn btn-sm" type="submit">Guardar cliente</button></div>
+      </form>
+      <form method="post" action="/citas/vehiculos" class="field">
+        <input type="hidden" name="day" value="{{ selected_day }}">
+        <label>Nuevo vehículo</label>
+        <select name="client_id" required>
+          {% for c in clients %}<option value="{{ c.id }}">{{ c.full_name }}</option>{% endfor %}
+        </select>
+        <input name="plate" placeholder="Matrícula" required>
+        <input name="make_model" placeholder="Modelo" required>
+        <div><button class="btn btn-sm" type="submit">Guardar vehículo</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="panel">
   {% if appointments %}
   <table class="table">
     <thead>
@@ -16,6 +47,7 @@
         <th>Vehículo</th>
         <th>Descripción</th>
         <th>Estado</th>
+        <th>Acciones</th>
       </tr>
     </thead>
     <tbody>
@@ -29,6 +61,26 @@
         </td>
         <td>{{ appt.description }}</td>
         <td><span class="badge badge-{{ appt.status }}">{{ appt.status_label }}</span></td>
+        <td>
+          <div class="actions">
+            <button class="btn btn-sm" type="button"
+              onclick='openEditModal({{ appt.id }}, {{ appt.client_id }}, {{ appt.vehicle_id }}, {{ appt.starts_at_value|tojson }}, {{ appt.description|tojson }}, {{ appt.status|tojson }})'>Editar</button>
+            {% if appt.status != 'completed' %}
+            <form method="post" action="/citas/{{ appt.id }}/status">
+              <input type="hidden" name="status" value="completed">
+              <input type="hidden" name="day" value="{{ selected_day }}">
+              <button class="btn btn-sm" type="submit">Completar</button>
+            </form>
+            {% endif %}
+            {% if appt.status != 'cancelled' %}
+            <form method="post" action="/citas/{{ appt.id }}/status">
+              <input type="hidden" name="status" value="cancelled">
+              <input type="hidden" name="day" value="{{ selected_day }}">
+              <button class="btn btn-sm btn-danger" type="submit">Cancelar</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
       </tr>
       {% endfor %}
     </tbody>
@@ -37,4 +89,86 @@
   <div class="empty">Aún no hay citas para este día. Añade la primera.</div>
   {% endif %}
 </div>
+</div>
+
+<div class="modal-backdrop" id="appt-modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h2 id="modal-title">Añadir cita</h2>
+    <form id="appt-form" method="post" action="/citas">
+      <div class="form-grid">
+        <div class="field">
+          <label for="client_id">Cliente</label>
+          <select id="client_id" name="client_id" required>
+            {% for c in clients %}<option value="{{ c.id }}">{{ c.full_name }} · {{ c.phone }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="vehicle_id">Vehículo</label>
+          <select id="vehicle_id" name="vehicle_id" required>
+            {% for v in vehicles %}<option value="{{ v.id }}" data-client="{{ v.client_id }}">{{ v.plate }} · {{ v.make_model }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="starts_at">Fecha y hora</label>
+          <input id="starts_at" name="starts_at" type="datetime-local" required>
+        </div>
+        <div class="field">
+          <label for="status">Estado</label>
+          <select id="status" name="status">
+            {% for s in statuses %}<option value="{{ s.value }}">{{ status_labels[s.value] }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field full">
+          <label for="description">Descripción</label>
+          <textarea id="description" name="description" required></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-primary" type="submit" id="modal-submit">Guardar cita</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const modal = document.getElementById('appt-modal');
+const form = document.getElementById('appt-form');
+const title = document.getElementById('modal-title');
+const submit = document.getElementById('modal-submit');
+function openCreateModal() {
+  form.action = '/citas';
+  title.textContent = 'Añadir cita';
+  submit.textContent = 'Guardar cita';
+  form.reset();
+  document.getElementById('starts_at').value = '{{ selected_day }}T09:00';
+  filterVehicles();
+  modal.classList.add('open');
+}
+function openEditModal(id, clientId, vehicleId, startsAt, description, status) {
+  form.action = '/citas/' + id + '/edit';
+  title.textContent = 'Editar cita';
+  submit.textContent = 'Guardar cambios';
+  document.getElementById('client_id').value = clientId;
+  filterVehicles();
+  document.getElementById('vehicle_id').value = vehicleId;
+  document.getElementById('starts_at').value = startsAt;
+  document.getElementById('description').value = description;
+  document.getElementById('status').value = status;
+  modal.classList.add('open');
+}
+function closeModal() { modal.classList.remove('open'); }
+function filterVehicles() {
+  const clientId = document.getElementById('client_id').value;
+  const vehicleSelect = document.getElementById('vehicle_id');
+  let firstVisible = null;
+  for (const opt of vehicleSelect.options) {
+    const match = !clientId || opt.dataset.client === clientId;
+    opt.hidden = !match;
+    if (match && !firstVisible) firstVisible = opt;
+  }
+  if (vehicleSelect.selectedOptions[0]?.hidden && firstVisible) vehicleSelect.value = firstVisible.value;
+}
+document.getElementById('client_id').addEventListener('change', filterVehicles);
+</script>
 {% endblock %}
