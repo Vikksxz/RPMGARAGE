@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Citas - RPMGARAGE{% endblock %}
+{% block page_title %}Citas{% endblock %}
+{% block page_subtitle %}<p>{{ today_label }}</p>{% endblock %}
+{% block page_actions %}
+<a class="btn btn-primary" href="#">Añadir cita</a>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  {% if appointments %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Hora</th>
+        <th>Cliente</th>
+        <th>Vehículo</th>
+        <th>Descripción</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for appt in appointments %}
+      <tr>
+        <td>{{ appt.starts_at_local }}</td>
+        <td>{{ appt.client.full_name }}<div class="muted">{{ appt.client.phone }}</div></td>
+        <td>
+          <span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ appt.plate_label }}</span></span>
+          <div class="muted">{{ appt.vehicle.make_model }}</div>
+        </td>
+        <td>{{ appt.description }}</td>
+        <td><span class="badge badge-{{ appt.status }}">{{ appt.status_label }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Aún no hay citas para este día. Añade la primera.</div>
+  {% endif %}
+</div>
+{% endblock %}
