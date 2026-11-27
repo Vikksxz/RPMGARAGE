@@ -6,7 +6,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
+from app.routers.api.v1.appointments import router as appointments_router
+from app.routers.api.v1.clients import router as clients_router
 from app.routers.api.v1.health import router as health_router
+from app.routers.api.v1.vehicles import router as vehicles_router
+from app.routers.pages.citas import router as citas_page_router
 
 
 def create_app() -> FastAPI:
@@ -19,6 +23,10 @@ def create_app() -> FastAPI:
         app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
     app.include_router(health_router, prefix="/api/v1", tags=["health"])
+    app.include_router(clients_router, prefix="/api/v1", tags=["clients"])
+    app.include_router(vehicles_router, prefix="/api/v1", tags=["vehicles"])
+    app.include_router(appointments_router, prefix="/api/v1", tags=["appointments"])
+    app.include_router(citas_page_router, tags=["pages"])
     return app
 
 
