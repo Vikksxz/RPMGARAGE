@@ -15,6 +15,7 @@ Configuración operativa para `opencode.json`. Los modelos listados son **gratui
 | `domain-reviewer` | `opencode/beam-free#high` | Revisión de dominio (subagente) | Reglas críticas: dinero/IVA/numeración/inmutabilidad/matrículas/fotos/fechas/plantilla. Solo lectura. |
 | `ui-reviewer` | `opencode/nemotron-3.5-super-vl-free#high` | Revisión visual/UI (subagente) | Mockups, capturas, plantilla/PDF y paridad preview/PDF. Solo lectura. |
 | `docs-writer` | `openrouter/google/gemma-4-31b-it:free` | Documentación (subagente) | Redacción técnica y manuales en español. |
+| `security-reviewer` | `opencode/deepseek-v4.1-flash-free#high` | Revisión de ciberseguridad (subagente) | Revisa superficie local, validación de entradas, subidas, secretos, consultas seguras y controles de sesión/Host. Solo lectura. |
 
 ## Fallbacks
 
@@ -27,6 +28,7 @@ Configuración operativa para `opencode.json`. Los modelos listados son **gratui
 | `domain-reviewer` | `opencode/big-pickle` | `openrouter/google/gemma-4-31b-it:free` | `opencode/iceman-free` |
 | `ui-reviewer` | `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` | `openrouter/nvidia/nemotron-3.5-super-vl:free` | `openrouter/google/gemma-4-26b-a4b-it:free` |
 | `docs-writer` | `openrouter/google/gemma-4-26b-a4b-it:free` | `opencode/big-pickle` | `nvidia/z-ai/glm-5.3-flash` |
+| `security-reviewer` | `opencode/big-pickle` | `nvidia/minimaxai/minimax-m3.1-flash` | `openrouter/nvidia/nemotron-3.5-lightning:free` |
 
 ## Cómo aplicar un fallback
 
@@ -34,6 +36,19 @@ Configuración operativa para `opencode.json`. Los modelos listados son **gratui
 2. Sustituir su campo `model` por el siguiente fallback disponible.
 3. Guardar el archivo; OpenCode recarga la configuración en caliente.
 4. Cuando el modelo principal vuelva a estar disponible, restaurarlo si se desea.
+
+## Medidas base de seguridad (incorporar desde el esqueleto)
+
+Checklist alineada con `AGENTS.md` y `RPMGARAGE.md`:
+
+- **Red local únicamente**: servidor ligado a `127.0.0.1`; puerto local; comprobar cabecera `Host` y usar cookie de sesión aleatoria.
+- **Sin dependencias externas en ejecución**: fuentes, iconos, JS/CSS y assets servidos desde `static/`; sin CDN, sin telemetría.
+- **Secretos y datos reales**: nunca en el repo; usar `.env.example` sin valores sensibles; datos de cliente/fotos solo en carpeta de datos del usuario.
+- **Validación de entrada**: Pydantic estricto en API/esquemas; sanear nombres de archivo y rutas; limitar tamaños y tipos permitidos.
+- **Consultas seguras**: SQLAlchemy/consultas parametrizadas; sin concatenación SQL con entrada de usuario.
+- **Subidas seguras**: validar tipo real y tamaño antes de procesar; reprocesar imágenes con Pillow; SVG saneado o convertido a PNG; nunca ejecutar contenido subido.
+- **Datos y documentos**: BD/fotos/PDFs/plantillas fuera del ejecutable (`%LOCALAPPDATA%\RPMGARAGE\` por defecto); copias de seguridad locales.
+- **Tests de seguridad mínimos**: path traversal, tipos/tamaños inválidos, límite de 20 fotos, acceso a recursos fuera de la carpeta de datos, validación de Host/sesión cuando aplique.
 
 ## Revisión periódica
 
