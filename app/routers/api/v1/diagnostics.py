@@ -1,6 +1,8 @@
 from pathlib import Path
+from pathlib import Path as FilePath
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -90,3 +92,22 @@ def reorder_diagnostic_photos(
     except diagnostic_service.DiagnosticValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"photo_ids": [p.id for p in photos]}
+
+
+@router.post("/diagnostics/{report_id}/pdf", response_model=DiagnosticReportRead)
+async def generate_diagnostic_pdf(report_id: int, db: Session = Depends(get_db)):
+    try:
+        return await diagnostic_service.generate_report_pdf(db, report_id)
+    except diagnostic_service.DiagnosticValidationError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/diagnostics/{report_id}/pdf")
+def download_diagnostic_pdf(report_id: int, db: Session = Depends(get_db)):
+    report = diagnostic_service.get_report(db, report_id)
+    if report is None or not report.pdf_path:
+        raise HTTPException(status_code=404, detail="PDF not found")
+    path = FilePath(report.pdf_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="PDF not found")
+    return FileResponse(path, filename=path.name, media_type="application/pdf")

@@ -154,3 +154,22 @@ def test_diagnosis_photo_reorder(client: TestClient, db_session) -> None:
     got = client.get(f"/api/v1/diagnostics/{rid}").json()
     assert [p["id"] for p in got["photos"]] == new_order
     assert [p["position"] for p in got["photos"]] == [1, 2, 3]
+
+
+def test_diagnosis_pdf_generation(client: TestClient, db_session) -> None:
+    from pathlib import Path
+
+    _, v = _seed(db_session)
+    rid = client.post(
+        "/api/v1/diagnostics",
+        json={"vehicle_id": v.id, "entry_reason": "Ruido", "findings": "Frenos"},
+    ).json()["id"]
+    res = client.post(f"/api/v1/diagnostics/{rid}/pdf")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["pdf_path"]
+    assert Path(body["pdf_path"]).is_file()
+
+    dl = client.get(f"/api/v1/diagnostics/{rid}/pdf")
+    assert dl.status_code == 200
+    assert dl.headers["content-type"].startswith("application/pdf")

@@ -5,8 +5,11 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import get_settings
+from app.documents.diagnosis import generate_diagnosis_pdf
 from app.models.diagnostic_photo import DiagnosticPhoto
 from app.models.diagnostic_report import DiagnosticReport
+from app.models.vehicle import Vehicle
 from app.schemas.diagnostic import DiagnosticReportCreate
 from app.utils.images import MAX_PHOTOS, process_diagnostic_photo, save_photo_bytes
 
@@ -50,7 +53,10 @@ def update_report(db: Session, report_id: int, data: DiagnosticReportCreate) -> 
 def get_report(db: Session, report_id: int) -> DiagnosticReport | None:
     stmt = (
         select(DiagnosticReport)
-        .options(selectinload(DiagnosticReport.photos), selectinload(DiagnosticReport.vehicle))
+        .options(
+            selectinload(DiagnosticReport.photos),
+            selectinload(DiagnosticReport.vehicle).selectinload(Vehicle.client),
+        )
         .where(DiagnosticReport.id == report_id)
     )
     return db.scalar(stmt)
@@ -173,3 +179,17 @@ def move_photo(db: Session, report_id: int, photo_id: int, direction: str) -> No
     elif direction == "down" and idx < len(ids) - 1:
         ids[idx + 1], ids[idx] = ids[idx], ids[idx + 1]
     reorder_photos(db, report_id, ids)
+
+
+async def generate_report_pdf(db: Session, report_id: int) -> DiagnosticReport:
+    report = get_report(db, report_id)
+    if report is None:
+        raise DiagnosticValidationError("Report not found")
+    settings = get_settings()
+    settings.ensure_data_dirs()
+    output_path = Path(settings.pdf_dir) / "diagnostics" / f"diagnostico-{report.id}.pdf"
+    await generate_diagnosis_pdf(report, output_path)
+    report.pdf_path = str(output_path)
+    db.commit()
+    db.refresh(report)
+    return report
