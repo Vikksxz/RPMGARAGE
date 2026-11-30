@@ -54,11 +54,15 @@
           </select>
         </div>
         <div class="field full muted">
-          {% if report and report.pdf_path %}PDF generado. <a href="/diagnosticos/{{ report.id }}/pdf">Descargar PDF</a>{% else %}Genera el PDF cuando el diagnóstico esté listo.{% endif %}
+          {% if report and report.pdf_path %}PDF generado.{% else %}Genera el PDF cuando el diagnóstico esté listo.{% endif %}
         </div>
         {% if report %}
-        <div class="field full">
+        <div class="field full row" style="gap:8px;">
           <button class="btn" type="submit" formaction="/diagnosticos/{{ report.id }}/pdf" formmethod="post">Generar PDF</button>
+          {% if report.pdf_path %}
+          <button class="btn" type="submit" formaction="/diagnosticos/{{ report.id }}/pdf/abrir" formmethod="post">Abrir PDF</button>
+          <a class="btn" href="/diagnosticos/{{ report.id }}/pdf" download>Descargar PDF</a>
+          {% endif %}
         </div>
         {% endif %}
       </div>
