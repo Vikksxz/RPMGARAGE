@@ -110,4 +110,9 @@ def download_diagnostic_pdf(report_id: int, db: Session = Depends(get_db)):
     path = FilePath(report.pdf_path)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="PDF not found")
-    return FileResponse(path, filename=path.name, media_type="application/pdf")
+    return FileResponse(
+        path,
+        filename=path.name,
+        media_type="application/pdf",
+        content_disposition_type="attachment",
+    )

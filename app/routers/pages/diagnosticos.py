@@ -230,4 +230,19 @@ def diagnostico_download_pdf(report_id: int, db: Session = Depends(get_db)):
     path = Path(report.pdf_path)
     if not path.is_file():
         return RedirectResponse(url=f"/diagnosticos/{report_id}?step=4", status_code=303)
-    return FileResponse(path, filename=path.name, media_type="application/pdf")
+    return FileResponse(
+        path,
+        filename=path.name,
+        media_type="application/pdf",
+        content_disposition_type="attachment",
+    )
+
+
+@router.post("/diagnosticos/{report_id}/pdf/abrir")
+def diagnostico_open_pdf(report_id: int, db: Session = Depends(get_db)):
+    import os
+
+    report = diagnostic_service.get_report(db, report_id)
+    if report and report.pdf_path and Path(report.pdf_path).is_file():
+        os.startfile(report.pdf_path)  # type: ignore[attr-defined]
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step=4", status_code=303)
