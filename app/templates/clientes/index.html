@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Clientes - RPMGARAGE{% endblock %}
+{% block page_title %}Clientes{% endblock %}
+{% block page_subtitle %}<p>Cartera de clientes y vehículos</p>{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="panel" style="padding:16px;">
+    <form method="get" action="/clientes" class="row">
+      <input class="day-picker" style="flex:1;" type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre, teléfono o matrícula">
+      <button class="btn" type="submit">Buscar</button>
+    </form>
+  </div>
+
+  <div class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">NUEVO CLIENTE</strong>
+    <form method="post" action="/clientes" class="form-grid" style="margin-top:12px;">
+      <div class="field"><label>Nombre</label><input name="full_name" required></div>
+      <div class="field"><label>Teléfono</label><input name="phone" required></div>
+      <div class="field"><label>Email</label><input name="email" type="email"></div>
+      <div class="field"><label>Notas</label><input name="notes"></div>
+      <div class="field full"><button class="btn btn-primary" type="submit">Guardar cliente</button></div>
+    </form>
+  </div>
+
+  <div class="panel">
+    {% if clients %}
+    <table class="table">
+      <thead><tr><th>Cliente</th><th>Teléfono</th><th>Email</th><th></th></tr></thead>
+      <tbody>
+        {% for c in clients %}
+        <tr>
+          <td>{{ c.full_name }}</td>
+          <td>{{ c.phone }}</td>
+          <td class="muted">{{ c.email or '—' }}</td>
+          <td><a class="btn btn-sm" href="/clientes/{{ c.id }}">Abrir ficha</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">No hay clientes todavía. Añade el primero.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

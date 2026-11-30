@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.client import Client
+from app.models.vehicle import Vehicle
 from app.schemas.client import ClientCreate
+from app.utils.plates import normalize_plate
 
 
 def create_client(db: Session, data: ClientCreate) -> Client:
@@ -20,5 +22,25 @@ def create_client(db: Session, data: ClientCreate) -> Client:
     return client
 
 
-def list_clients(db: Session) -> list[Client]:
-    return list(db.scalars(select(Client).order_by(Client.full_name)))
+def list_clients(db: Session, q: str | None = None) -> list[Client]:
+    stmt = select(Client).options(selectinload(Client.vehicles)).order_by(Client.full_name)
+    if q:
+        q = q.strip()
+        plate_q = normalize_plate(q)
+        stmt = (
+            stmt.outerjoin(Vehicle, Vehicle.client_id == Client.id)
+            .where(
+                or_(
+                    Client.full_name.ilike(f"%{q}%"),
+                    Client.phone.ilike(f"%{q}%"),
+                    Vehicle.plate.ilike(f"%{plate_q}%"),
+                )
+            )
+            .distinct()
+        )
+    return list(db.scalars(stmt))
+
+
+def get_client(db: Session, client_id: int) -> Client | None:
+    stmt = select(Client).options(selectinload(Client.vehicles)).where(Client.id == client_id)
+    return db.scalar(stmt)

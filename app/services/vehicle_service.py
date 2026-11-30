@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from app.models.appointment import Appointment
 from app.models.vehicle import Vehicle
 from app.schemas.vehicle import VehicleCreate
 from app.utils.plates import normalize_plate
@@ -34,3 +35,18 @@ def create_vehicle(db: Session, data: VehicleCreate) -> Vehicle:
 
 def list_vehicles(db: Session) -> list[Vehicle]:
     return list(db.scalars(select(Vehicle).order_by(Vehicle.plate)))
+
+
+def get_vehicle(db: Session, vehicle_id: int) -> Vehicle | None:
+    stmt = select(Vehicle).options(selectinload(Vehicle.client)).where(Vehicle.id == vehicle_id)
+    return db.scalar(stmt)
+
+
+def get_vehicle_history(db: Session, vehicle_id: int) -> list[Appointment]:
+    stmt = (
+        select(Appointment)
+        .options(selectinload(Appointment.client), selectinload(Appointment.vehicle))
+        .where(Appointment.vehicle_id == vehicle_id)
+        .order_by(Appointment.starts_at.desc())
+    )
+    return list(db.scalars(stmt))
