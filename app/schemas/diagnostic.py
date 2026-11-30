@@ -41,3 +41,7 @@ class DiagnosticReportRead(BaseModel):
     created_at: datetime
     pdf_path: str | None
     photos: list[DiagnosticPhotoRead] = []
+
+
+class PhotoReorderRequest(BaseModel):
+    photo_ids: list[int]
