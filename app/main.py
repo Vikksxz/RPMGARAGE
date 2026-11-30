@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
+from app.db import init_db
 from app.routers.api.v1.appointments import router as appointments_router
 from app.routers.api.v1.clients import router as clients_router
 from app.routers.api.v1.diagnostics import router as diagnostics_router
@@ -19,6 +20,7 @@ from app.routers.pages.diagnosticos import router as diagnosticos_page_router
 def create_app() -> FastAPI:
     settings = get_settings()
     settings.ensure_data_dirs()
+    init_db()
 
     app = FastAPI(title=settings.app_name)
     static_dir = Path(__file__).resolve().parent / "static"
