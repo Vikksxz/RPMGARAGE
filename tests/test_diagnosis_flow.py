@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from io import BytesIO
 
-import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -92,16 +91,25 @@ def test_diagnosis_page_flow(client: TestClient, db_session) -> None:
     assert "Vibración" in page.text
 
 
-@pytest.mark.skip(reason="HEIC codec (pillow-heif) pendiente de aprobar al cerrar módulo")
+def _heic_bytes() -> bytes:
+    import pillow_heif
+
+    pillow_heif.register_heif_opener()
+    buf = BytesIO()
+    Image.new("RGB", (120, 80), color="green").save(buf, format="HEIF")
+    return buf.getvalue()
+
+
 def test_diagnosis_heic_upload_supported(client: TestClient, db_session) -> None:
     _, v = _seed(db_session)
     rid = client.post(
         "/api/v1/diagnostics",
         json={"vehicle_id": v.id, "entry_reason": "HEIC"},
     ).json()["id"]
-    files = {"file": ("foto.heic", b"fake", "image/heic")}
+    files = {"file": ("foto.heic", _heic_bytes(), "image/heic")}
     res = client.post(f"/api/v1/diagnostics/{rid}/photos", files=files)
     assert res.status_code == 200
+    assert res.json()["position"] == 1
 
 
 def test_diagnosis_photo_delete_and_caption(client: TestClient, db_session) -> None:
