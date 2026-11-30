@@ -71,7 +71,10 @@ def add_photo(
     if (count or 0) >= MAX_PHOTOS:
         raise DiagnosticValidationError("Máximo 20 fotos por reporte")
 
-    position = (count or 0) + 1
+    max_pos = db.scalar(
+        select(func.max(DiagnosticPhoto.position)).where(DiagnosticPhoto.report_id == report_id)
+    )
+    position = (max_pos or 0) + 1
     processed = process_diagnostic_photo(data, content_type)
     file_path = save_photo_bytes(base_dir, report_id, position, processed)
     photo = DiagnosticPhoto(report_id=report_id, file_path=file_path, position=position)
@@ -89,3 +92,84 @@ def list_reports_for_vehicle(db: Session, vehicle_id: int) -> list[DiagnosticRep
         .order_by(DiagnosticReport.created_at.desc())
     )
     return list(db.scalars(stmt))
+
+
+def _renumber_photos(db: Session, report_id: int) -> None:
+    photos = list(
+        db.scalars(
+            select(DiagnosticPhoto)
+            .where(DiagnosticPhoto.report_id == report_id)
+            .order_by(DiagnosticPhoto.position)
+        )
+    )
+    for i, photo in enumerate(photos, start=1):
+        photo.position = 100 + i
+    db.flush()
+    for i, photo in enumerate(photos, start=1):
+        photo.position = i
+    db.flush()
+
+
+def delete_photo(db: Session, report_id: int, photo_id: int) -> None:
+    photo = db.get(DiagnosticPhoto, photo_id)
+    if photo is None or photo.report_id != report_id:
+        raise DiagnosticValidationError("Photo not found")
+    path = Path(photo.file_path)
+    db.delete(photo)
+    db.flush()
+    _renumber_photos(db, report_id)
+    db.commit()
+    if path.is_file():
+        path.unlink()
+
+
+def update_photo_caption(
+    db: Session, report_id: int, photo_id: int, caption: str | None
+) -> DiagnosticPhoto:
+    photo = db.get(DiagnosticPhoto, photo_id)
+    if photo is None or photo.report_id != report_id:
+        raise DiagnosticValidationError("Photo not found")
+    photo.caption = caption.strip() if caption else None
+    db.commit()
+    db.refresh(photo)
+    return photo
+
+
+def reorder_photos(db: Session, report_id: int, photo_ids: list[int]) -> list[DiagnosticPhoto]:
+    photos = list(
+        db.scalars(
+            select(DiagnosticPhoto)
+            .where(DiagnosticPhoto.report_id == report_id)
+            .order_by(DiagnosticPhoto.position)
+        )
+    )
+    current_ids = [p.id for p in photos]
+    if sorted(current_ids) != sorted(photo_ids) or len(current_ids) != len(photo_ids):
+        raise DiagnosticValidationError("La lista de fotos no es válida")
+    by_id = {p.id: p for p in photos}
+    for i, pid in enumerate(photo_ids, start=1):
+        by_id[pid].position = 100 + i
+    db.flush()
+    for i, pid in enumerate(photo_ids, start=1):
+        by_id[pid].position = i
+    db.commit()
+    return [by_id[pid] for pid in photo_ids]
+
+
+def move_photo(db: Session, report_id: int, photo_id: int, direction: str) -> None:
+    photos = list(
+        db.scalars(
+            select(DiagnosticPhoto)
+            .where(DiagnosticPhoto.report_id == report_id)
+            .order_by(DiagnosticPhoto.position)
+        )
+    )
+    ids = [p.id for p in photos]
+    if photo_id not in ids:
+        raise DiagnosticValidationError("Photo not found")
+    idx = ids.index(photo_id)
+    if direction == "up" and idx > 0:
+        ids[idx - 1], ids[idx] = ids[idx], ids[idx - 1]
+    elif direction == "down" and idx < len(ids) - 1:
+        ids[idx + 1], ids[idx] = ids[idx], ids[idx + 1]
+    reorder_photos(db, report_id, ids)

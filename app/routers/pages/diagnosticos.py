@@ -174,3 +174,40 @@ def diagnostico_photo(photo_id: int, db: Session = Depends(get_db)):
     if not path.is_file():
         return RedirectResponse(url="/diagnosticos", status_code=303)
     return FileResponse(path)
+
+
+@router.post("/diagnosticos/{report_id}/fotos/{photo_id}/eliminar")
+def diagnostico_delete_photo(report_id: int, photo_id: int, db: Session = Depends(get_db)):
+    try:
+        diagnostic_service.delete_photo(db, report_id, photo_id)
+    except diagnostic_service.DiagnosticValidationError as exc:
+        return RedirectResponse(
+            url=f"/diagnosticos/{report_id}?step=3&error={exc}", status_code=303
+        )
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step=3", status_code=303)
+
+
+@router.post("/diagnosticos/{report_id}/fotos/{photo_id}/caption")
+def diagnostico_caption_photo(
+    report_id: int, photo_id: int, caption: str = Form(""), db: Session = Depends(get_db)
+):
+    try:
+        diagnostic_service.update_photo_caption(db, report_id, photo_id, caption)
+    except diagnostic_service.DiagnosticValidationError as exc:
+        return RedirectResponse(
+            url=f"/diagnosticos/{report_id}?step=3&error={exc}", status_code=303
+        )
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step=3", status_code=303)
+
+
+@router.post("/diagnosticos/{report_id}/fotos/{photo_id}/mover")
+def diagnostico_move_photo(
+    report_id: int, photo_id: int, direction: str = Form(...), db: Session = Depends(get_db)
+):
+    try:
+        diagnostic_service.move_photo(db, report_id, photo_id, direction)
+    except diagnostic_service.DiagnosticValidationError as exc:
+        return RedirectResponse(
+            url=f"/diagnosticos/{report_id}?step=3&error={exc}", status_code=303
+        )
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step=3", status_code=303)

@@ -10,7 +10,7 @@ class DiagnosticPhoto(Base):
     __tablename__ = "diagnostic_photo"
     __table_args__ = (
         UniqueConstraint("report_id", "position", name="uq_diagnostic_photo_report_position"),
-        CheckConstraint("position >= 1 AND position <= 20", name="ck_diagnostic_photo_position"),
+        CheckConstraint("position >= 1", name="ck_diagnostic_photo_position"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
