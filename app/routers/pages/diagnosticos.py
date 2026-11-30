@@ -47,7 +47,13 @@ def diagnostico_new(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request,
         "diagnosticos/form.html",
-        {"active_nav": "diagnostico", "report": None, "vehicles": vehicles, "error": None},
+        {
+            "active_nav": "diagnostico",
+            "report": None,
+            "vehicles": vehicles,
+            "error": None,
+            "step": 1,
+        },
     )
 
 
@@ -74,19 +80,32 @@ def diagnostico_create(
             status=status,
         ),
     )
-    return RedirectResponse(url=f"/diagnosticos/{report.id}", status_code=303)
+    return RedirectResponse(url=f"/diagnosticos/{report.id}?step=2", status_code=303)
 
 
 @router.get("/diagnosticos/{report_id}", response_class=HTMLResponse)
-def diagnostico_edit(request: Request, report_id: int, db: Session = Depends(get_db)):
+def diagnostico_edit(
+    request: Request,
+    report_id: int,
+    step: int = 1,
+    error: str | None = None,
+    db: Session = Depends(get_db),
+):
     report = diagnostic_service.get_report(db, report_id)
     if report is None:
         return RedirectResponse(url="/diagnosticos", status_code=303)
     vehicles = vehicle_service.list_vehicles(db)
+    step = min(max(step, 1), 4)
     return templates.TemplateResponse(
         request,
         "diagnosticos/form.html",
-        {"active_nav": "diagnostico", "report": report, "vehicles": vehicles, "error": None},
+        {
+            "active_nav": "diagnostico",
+            "report": report,
+            "vehicles": vehicles,
+            "error": error,
+            "step": step,
+        },
     )
 
 
@@ -100,14 +119,21 @@ def diagnostico_update(
     recommended_work: str = Form(""),
     customer_notes: str = Form(""),
     status: str = Form("draft"),
+    next_step: int = Form(1),
     db: Session = Depends(get_db),
 ):
+    try:
+        km_val = int(km) if km.strip() else None
+    except ValueError:
+        return RedirectResponse(
+            url=f"/diagnosticos/{report_id}?step=1&error=Km+no+válido", status_code=303
+        )
     diagnostic_service.update_report(
         db,
         report_id,
         DiagnosticReportCreate(
             vehicle_id=vehicle_id,
-            km=int(km) if km.strip() else None,
+            km=km_val,
             entry_reason=entry_reason,
             findings=findings,
             recommended_work=recommended_work,
@@ -115,7 +141,8 @@ def diagnostico_update(
             status=status,
         ),
     )
-    return RedirectResponse(url=f"/diagnosticos/{report_id}", status_code=303)
+    next_step = min(max(next_step, 1), 4)
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step={next_step}", status_code=303)
 
 
 @router.post("/diagnosticos/{report_id}/fotos")
@@ -131,9 +158,11 @@ async def diagnostico_add_photo(
         diagnostic_service.add_photo(
             db, report_id, content, file.content_type or "", Path(settings.photos_dir)
         )
-    except (diagnostic_service.DiagnosticValidationError, ImageValidationError):
-        pass
-    return RedirectResponse(url=f"/diagnosticos/{report_id}", status_code=303)
+    except (diagnostic_service.DiagnosticValidationError, ImageValidationError) as exc:
+        return RedirectResponse(
+            url=f"/diagnosticos/{report_id}?step=3&error={str(exc)}", status_code=303
+        )
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step=3", status_code=303)
 
 
 @router.get("/diagnosticos/fotos/{photo_id}")
