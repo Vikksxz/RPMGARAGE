@@ -23,6 +23,7 @@ class DiagnosticReportCreate(BaseModel):
     findings: str = ""
     recommended_work: str = ""
     customer_notes: str = ""
+    status: str = "draft"
 
 
 class DiagnosticReportRead(BaseModel):
@@ -36,6 +37,7 @@ class DiagnosticReportRead(BaseModel):
     findings: str
     recommended_work: str
     customer_notes: str
+    status: str
     created_at: datetime
     pdf_path: str | None
     photos: list[DiagnosticPhotoRead] = []

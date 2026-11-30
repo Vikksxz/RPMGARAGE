@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Diagnóstico - RPMGARAGE{% endblock %}
+{% block page_title %}{{ 'Editar diagnóstico' if report else 'Nuevo diagnóstico' }}{% endblock %}
+{% block page_subtitle %}<p>Asistente de diagnóstico inicial</p>{% endblock %}
+{% block page_actions %}<a class="btn" href="/diagnosticos">Volver</a>{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if error %}<div class="panel" style="padding:12px 16px; color:var(--danger);">Error: {{ error }}</div>{% endif %}
+
+  <form method="post" action="{{ '/diagnosticos/' ~ report.id if report else '/diagnosticos' }}" class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;">1. VEHÍCULO</strong>
+    <div class="form-grid" style="margin:12px 0 20px;">
+      <div class="field">
+        <label>Vehículo</label>
+        <select name="vehicle_id" required>
+          {% for v in vehicles %}
+          <option value="{{ v.id }}" {{ 'selected' if report and report.vehicle_id == v.id else '' }}>{{ v.plate }} · {{ v.make_model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>Km</label><input name="km" type="number" value="{{ report.km if report and report.km is not none else '' }}"></div>
+    </div>
+
+    <strong style="font-family:'Barlow Condensed',sans-serif;">2. OBSERVACIONES</strong>
+    <div class="form-grid" style="margin:12px 0 20px;">
+      <div class="field full"><label>Motivo de entrada</label><textarea name="entry_reason">{{ report.entry_reason if report else '' }}</textarea></div>
+      <div class="field full"><label>Diagnóstico del técnico</label><textarea name="findings">{{ report.findings if report else '' }}</textarea></div>
+      <div class="field full"><label>Trabajos recomendados</label><textarea name="recommended_work">{{ report.recommended_work if report else '' }}</textarea></div>
+      <div class="field full"><label>Observaciones para el cliente</label><textarea name="customer_notes">{{ report.customer_notes if report else '' }}</textarea></div>
+    </div>
+
+    <strong style="font-family:'Barlow Condensed',sans-serif;">3. RESUMEN / ESTADO</strong>
+    <div class="form-grid" style="margin:12px 0 20px;">
+      <div class="field">
+        <label>Estado</label>
+        <select name="status">
+          <option value="draft" {{ 'selected' if not report or report.status == 'draft' else '' }}>Borrador</option>
+          <option value="final" {{ 'selected' if report and report.status == 'final' else '' }}>Final</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" type="submit">{{ 'Guardar cambios' if report else 'Guardar borrador' }}</button>
+    </div>
+  </form>
+
+  <div class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;">4. FOTOS ({{ report.photos|length if report else 0 }} / 20)</strong>
+    {% if report %}
+      {% if report.photos %}
+      <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; margin:12px 0;">
+        {% for p in report.photos %}
+        <div style="border:1px solid var(--line); border-radius:8px; overflow:hidden;">
+          <img src="/diagnosticos/fotos/{{ p.id }}" alt="Foto {{ p.position }}" style="width:100%; height:120px; object-fit:cover; display:block;">
+          <div class="muted" style="padding:6px; font-size:12px;">Foto {{ p.position }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if report.photos|length < 20 %}
+      <form method="post" action="/diagnosticos/{{ report.id }}/fotos" enctype="multipart/form-data" class="row" style="margin-top:12px;">
+        <input type="file" name="file" accept="image/jpeg,image/png,image/heic,image/heif" required>
+        <button class="btn" type="submit">Subir foto</button>
+      </form>
+      {% else %}
+      <div class="muted" style="margin-top:12px;">Se ha alcanzado el máximo de 20 fotos.</div>
+      {% endif %}
+    {% else %}
+      <div class="muted" style="margin-top:12px;">Guarda el borrador para poder subir fotos.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
