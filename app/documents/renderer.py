@@ -28,7 +28,18 @@ async def render_pdf_to_file(html: str, output_path: Path) -> Path:
 
 
 async def _launch_browser(p):
+    errors = []
+    for channel in ("msedge", "chrome"):
+        try:
+            return await p.chromium.launch(channel=channel)
+        except Exception as exc:
+            errors.append(f"{channel}: {exc}")
     try:
-        return await p.chromium.launch(channel="msedge")
-    except Exception:
         return await p.chromium.launch()
+    except Exception as exc:
+        errors.append(f"bundled: {exc}")
+        raise RuntimeError(
+            "No se encontró un navegador para generar PDF. Instala Microsoft Edge o "
+            "ejecuta 'playwright install chromium' y define PLAYWRIGHT_BROWSERS_PATH. "
+            + " | ".join(errors)
+        ) from exc
