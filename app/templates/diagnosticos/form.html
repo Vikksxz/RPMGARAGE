@@ -53,7 +53,14 @@
             <option value="final" {{ 'selected' if report and report.status == 'final' else '' }}>Final</option>
           </select>
         </div>
-        <div class="field full muted">Revisa los datos antes de guardar. El PDF se generará cuando el motor de documentos esté disponible (D2).</div>
+        <div class="field full muted">
+          {% if report and report.pdf_path %}PDF generado. <a href="/diagnosticos/{{ report.id }}/pdf">Descargar PDF</a>{% else %}Genera el PDF cuando el diagnóstico esté listo.{% endif %}
+        </div>
+        {% if report %}
+        <div class="field full">
+          <button class="btn" type="submit" formaction="/diagnosticos/{{ report.id }}/pdf" formmethod="post">Generar PDF</button>
+        </div>
+        {% endif %}
       </div>
     </div>
 

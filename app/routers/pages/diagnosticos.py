@@ -211,3 +211,23 @@ def diagnostico_move_photo(
             url=f"/diagnosticos/{report_id}?step=3&error={exc}", status_code=303
         )
     return RedirectResponse(url=f"/diagnosticos/{report_id}?step=3", status_code=303)
+
+
+@router.post("/diagnosticos/{report_id}/pdf")
+async def diagnostico_generate_pdf(report_id: int, db: Session = Depends(get_db)):
+    try:
+        await diagnostic_service.generate_report_pdf(db, report_id)
+    except diagnostic_service.DiagnosticValidationError:
+        pass
+    return RedirectResponse(url=f"/diagnosticos/{report_id}?step=4", status_code=303)
+
+
+@router.get("/diagnosticos/{report_id}/pdf")
+def diagnostico_download_pdf(report_id: int, db: Session = Depends(get_db)):
+    report = diagnostic_service.get_report(db, report_id)
+    if report is None or not report.pdf_path:
+        return RedirectResponse(url=f"/diagnosticos/{report_id}?step=4", status_code=303)
+    path = Path(report.pdf_path)
+    if not path.is_file():
+        return RedirectResponse(url=f"/diagnosticos/{report_id}?step=4", status_code=303)
+    return FileResponse(path, filename=path.name, media_type="application/pdf")
