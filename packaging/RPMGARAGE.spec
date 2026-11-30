@@ -1,12 +1,16 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_submodules
 
+hiddenimports = collect_submodules('uvicorn')
+hiddenimports += collect_submodules('webview')
+hiddenimports += collect_submodules('sqlalchemy')
 
 a = Analysis(
     ['app/desktop.py'],
     pathex=[],
     binaries=[],
     datas=[('app/templates', 'app/templates'), ('app/static', 'app/static'), ('migrations', 'migrations'), ('alembic.ini', '.')],
-    hiddenimports=[],
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
