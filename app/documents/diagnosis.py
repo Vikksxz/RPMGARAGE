@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import html
+from functools import lru_cache
 from pathlib import Path
 
 from app.documents.renderer import render_pdf_to_file
@@ -19,6 +20,19 @@ def _photo_data_uri(path_str: str) -> str | None:
         return None
     data = base64.b64encode(path.read_bytes()).decode("ascii")
     return f"data:image/jpeg;base64,{data}"
+
+
+@lru_cache(maxsize=1)
+def _embedded_fonts_css() -> str:
+    fonts_dir = Path(__file__).resolve().parents[1] / "static" / "fonts"
+    css_path = fonts_dir / "fonts.css"
+    if not css_path.is_file():
+        return ""
+    css = css_path.read_text(encoding="utf-8")
+    for p in fonts_dir.glob("*.woff2"):
+        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+        css = css.replace(f"/static/fonts/{p.name}", f"data:font/woff2;base64,{b64}")
+    return css
 
 
 def build_diagnosis_html(report: DiagnosticReport) -> str:
@@ -43,23 +57,28 @@ def build_diagnosis_html(report: DiagnosticReport) -> str:
         else '<p class="muted">Sin fotos adjuntas.</p>'
     )
 
+    fonts_css = _embedded_fonts_css()
     return f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <style>
+{fonts_css}
   @page {{ size: A4; margin: 0; }}
-  body {{ margin:0; font-family: Arial, sans-serif; color:#1a1d22; font-size:12px; }}
+  body {{ margin:0; font-family: Inter, Arial, sans-serif; color:#1a1d22; font-size:12px; }}
   .page {{ padding: 15mm; }}
   .header {{ display:flex; justify-content:space-between; border-bottom:2px solid #E8640A;
     padding-bottom:8mm; margin-bottom:8mm; }}
-  h1 {{ margin:0; font-size:24px; letter-spacing:.03em; }}
+  h1 {{ margin:0; font-size:24px; letter-spacing:.03em;
+    font-family:"Barlow Condensed",sans-serif; }}
   .muted {{ color:#666; }}
   .plate {{ display:inline-block; border:2px solid #1a1d22; border-radius:4px;
-    padding:2px 8px; font-weight:700; font-size:14px; }}
+    padding:2px 8px; font-weight:700; font-size:14px; font-family:"Barlow Condensed",sans-serif; }}
   .grid {{ display:grid; grid-template-columns:1fr 1fr; gap:4mm; margin-bottom:8mm; }}
   .box {{ border:1px solid #ddd; border-radius:4px; padding:4mm; }}
-  .label {{ font-size:10px; color:#666; text-transform:uppercase; margin-bottom:1mm; }}
+  .label {{ font-size:10px; color:#666; text-transform:uppercase; margin-bottom:1mm;
+    font-family:"Barlow Condensed",sans-serif; font-weight:600; letter-spacing:.04em; }}
   .section {{ margin-bottom:6mm; }}
-  .section h2 {{ font-size:13px; margin:0 0 2mm 0; text-transform:uppercase; color:#333; }}
+  .section h2 {{ font-size:13px; margin:0 0 2mm 0; text-transform:uppercase; color:#333;
+    font-family:"Barlow Condensed",sans-serif; letter-spacing:.04em; }}
   .text {{ white-space:pre-wrap; border:1px solid #eee; padding:3mm; border-radius:4px;
     min-height:10mm; }}
   .photos {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:4mm; }}
