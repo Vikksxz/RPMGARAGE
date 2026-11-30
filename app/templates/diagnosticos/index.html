@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Diagnóstico - RPMGARAGE{% endblock %}
+{% block page_title %}Diagnóstico{% endblock %}
+{% block page_subtitle %}<p>Reportes de diagnóstico inicial</p>{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="/diagnosticos/nuevo">Nuevo diagnóstico</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  {% if reports %}
+  <table class="table">
+    <thead><tr><th>Fecha</th><th>Vehículo</th><th>Estado</th><th>Fotos</th><th></th></tr></thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td>{{ r.created_at.strftime('%d/%m/%Y') }}</td>
+        <td>
+          {% if r.vehicle %}
+          <span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ r.vehicle.plate[:4] ~ ' ' ~ r.vehicle.plate[4:] if r.vehicle.plate|length == 7 else r.vehicle.plate }}</span></span>
+          <span class="muted">{{ r.vehicle.make_model }}</span>
+          {% else %}<span class="muted">#{{ r.vehicle_id }}</span>{% endif %}
+        </td>
+        <td><span class="badge {{ 'badge-confirmed' if r.status == 'final' else 'badge-pending' }}">{{ 'Final' if r.status == 'final' else 'Borrador' }}</span></td>
+        <td>{{ r.photos|length }} / 20</td>
+        <td><a class="btn btn-sm" href="/diagnosticos/{{ r.id }}">Abrir</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Aún no hay diagnósticos. Crea el primero.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -24,16 +24,33 @@ def create_report(db: Session, data: DiagnosticReportCreate) -> DiagnosticReport
         findings=data.findings.strip(),
         recommended_work=data.recommended_work.strip(),
         customer_notes=data.customer_notes.strip(),
+        status=data.status or "draft",
     )
     db.add(report)
     db.commit()
     return get_report(db, report.id)
 
 
+def update_report(db: Session, report_id: int, data: DiagnosticReportCreate) -> DiagnosticReport:
+    report = db.get(DiagnosticReport, report_id)
+    if report is None:
+        raise DiagnosticValidationError("Report not found")
+    report.vehicle_id = data.vehicle_id
+    report.appointment_id = data.appointment_id
+    report.km = data.km
+    report.entry_reason = data.entry_reason.strip()
+    report.findings = data.findings.strip()
+    report.recommended_work = data.recommended_work.strip()
+    report.customer_notes = data.customer_notes.strip()
+    report.status = data.status or report.status
+    db.commit()
+    return get_report(db, report_id)
+
+
 def get_report(db: Session, report_id: int) -> DiagnosticReport | None:
     stmt = (
         select(DiagnosticReport)
-        .options(selectinload(DiagnosticReport.photos))
+        .options(selectinload(DiagnosticReport.photos), selectinload(DiagnosticReport.vehicle))
         .where(DiagnosticReport.id == report_id)
     )
     return db.scalar(stmt)
@@ -67,7 +84,7 @@ def add_photo(
 def list_reports_for_vehicle(db: Session, vehicle_id: int) -> list[DiagnosticReport]:
     stmt = (
         select(DiagnosticReport)
-        .options(selectinload(DiagnosticReport.photos))
+        .options(selectinload(DiagnosticReport.photos), selectinload(DiagnosticReport.vehicle))
         .where(DiagnosticReport.vehicle_id == vehicle_id)
         .order_by(DiagnosticReport.created_at.desc())
     )

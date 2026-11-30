@@ -21,6 +21,7 @@ class DiagnosticReport(Base):
     findings: Mapped[str] = mapped_column(Text, nullable=False, default="")
     recommended_work: Mapped[str] = mapped_column(Text, nullable=False, default="")
     customer_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
