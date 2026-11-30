@@ -1,15 +1,24 @@
 # -*- mode: python ; coding: utf-8 -*-
+from pathlib import Path
+
 from PyInstaller.utils.hooks import collect_submodules
+
+root = Path(SPECPATH).parent
 
 hiddenimports = collect_submodules('uvicorn')
 hiddenimports += collect_submodules('webview')
 hiddenimports += collect_submodules('sqlalchemy')
 
 a = Analysis(
-    ['app/desktop.py'],
-    pathex=[],
+    [str(root / 'app/desktop.py')],
+    pathex=[str(root)],
     binaries=[],
-    datas=[('app/templates', 'app/templates'), ('app/static', 'app/static'), ('migrations', 'migrations'), ('alembic.ini', '.')],
+    datas=[
+        (str(root / 'app/templates'), 'app/templates'),
+        (str(root / 'app/static'), 'app/static'),
+        (str(root / 'migrations'), 'migrations'),
+        (str(root / 'alembic.ini'), '.'),
+    ],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
