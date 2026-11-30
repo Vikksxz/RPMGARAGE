@@ -96,3 +96,18 @@ def set_appointment_status(
     appointment.status = status.value
     db.commit()
     return get_appointment(db, appointment_id)
+
+
+def appointment_days_in_month(db: Session, year: int, month: int) -> set[int]:
+    start_local = datetime(year, month, 1, tzinfo=MADRID)
+    if month == 12:
+        end_local = datetime(year + 1, 1, 1, tzinfo=MADRID)
+    else:
+        end_local = datetime(year, month + 1, 1, tzinfo=MADRID)
+    rows = db.scalars(
+        select(Appointment.starts_at).where(
+            Appointment.starts_at >= start_local.astimezone(UTC),
+            Appointment.starts_at < end_local.astimezone(UTC),
+        )
+    )
+    return {row.astimezone(MADRID).day for row in rows}

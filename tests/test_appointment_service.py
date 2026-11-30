@@ -92,3 +92,27 @@ def test_update_and_status(db_session) -> None:
         db_session, appt.id, AppointmentStatus.COMPLETED
     )
     assert done.status == AppointmentStatus.COMPLETED.value
+
+
+def test_appointment_days_in_month(db_session) -> None:
+    client, vehicle = _seed(db_session)
+    appointment_service.create_appointment(
+        db_session,
+        AppointmentCreate(
+            client_id=client.id,
+            vehicle_id=vehicle.id,
+            starts_at=datetime(2026, 5, 10, 8, 0, tzinfo=UTC),
+            description="A",
+        ),
+    )
+    appointment_service.create_appointment(
+        db_session,
+        AppointmentCreate(
+            client_id=client.id,
+            vehicle_id=vehicle.id,
+            starts_at=datetime(2026, 5, 22, 8, 0, tzinfo=UTC),
+            description="B",
+        ),
+    )
+    days = appointment_service.appointment_days_in_month(db_session, 2026, 5)
+    assert days == {10, 22}

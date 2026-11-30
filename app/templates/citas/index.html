@@ -12,6 +12,77 @@
 {% endblock %}
 {% block content %}
 <div class="stack">
+  {% if error %}
+  <div class="panel" style="padding:12px 16px; border-color: rgba(224,92,92,.4); color: var(--danger);">Error: {{ error }}</div>
+  {% endif %}
+  <div class="layout-citas">
+    <div class="panel calendar">
+      <div class="calendar-header">
+        <a class="btn btn-sm" href="/?day={{ prev_month_day }}">&lt;</a>
+        <h2>{{ month_label }}</h2>
+        <a class="btn btn-sm" href="/?day={{ next_month_day }}">&gt;</a>
+      </div>
+      <div class="calendar-grid">
+        <div class="calendar-weekday">Lun</div><div class="calendar-weekday">Mar</div><div class="calendar-weekday">Mié</div><div class="calendar-weekday">Jue</div><div class="calendar-weekday">Vie</div><div class="calendar-weekday">Sáb</div><div class="calendar-weekday">Dom</div>
+        {% for week in calendar_weeks %}
+          {% for d in week %}
+            {% if d.in_month %}
+            <a class="calendar-day in-month {{ 'selected' if d.selected else '' }}" href="/?day={{ selected_day[:8] }}{{ '%02d'|format(d.day) }}">
+              {{ d.day }}{% if d.has_appointments %}<span class="dot"></span>{% endif %}
+            </a>
+            {% else %}
+            <span class="calendar-day"></span>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      {% if appointments %}
+      <table class="table">
+        <thead>
+          <tr><th>Hora</th><th>Cliente</th><th>Vehículo</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+          {% for appt in appointments %}
+          <tr>
+            <td>{{ appt.starts_at_local }}</td>
+            <td>{{ appt.client.full_name }}<div class="muted">{{ appt.client.phone }}</div></td>
+            <td>
+              <span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ appt.plate_label }}</span></span>
+              <div class="muted">{{ appt.vehicle.make_model }}</div>
+            </td>
+            <td>{{ appt.description }}</td>
+            <td><span class="badge badge-{{ appt.status }}">{{ appt.status_label }}</span></td>
+            <td>
+              <div class="actions">
+                <button class="btn btn-sm" type="button"
+                  onclick='openEditModal({{ appt.id }}, {{ appt.client_id }}, {{ appt.vehicle_id }}, {{ appt.starts_at_value|tojson }}, {{ appt.description|tojson }}, {{ appt.status|tojson }})'>Editar</button>
+                {% if appt.status != 'completed' %}
+                <form method="post" action="/citas/{{ appt.id }}/status">
+                  <input type="hidden" name="status" value="completed"><input type="hidden" name="day" value="{{ selected_day }}">
+                  <button class="btn btn-sm" type="submit">Completar</button>
+                </form>
+                {% endif %}
+                {% if appt.status != 'cancelled' %}
+                <form method="post" action="/citas/{{ appt.id }}/status">
+                  <input type="hidden" name="status" value="cancelled"><input type="hidden" name="day" value="{{ selected_day }}">
+                  <button class="btn btn-sm btn-danger" type="submit">Cancelar</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">Aún no hay citas para este día. Añade la primera.</div>
+      {% endif %}
+    </div>
+  </div>
+
   <div class="panel" style="padding:16px;">
     <div class="row" style="justify-content:space-between; margin-bottom:12px;">
       <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">ALTA RÁPIDA</strong>
@@ -28,67 +99,13 @@
       <form method="post" action="/citas/vehiculos" class="field">
         <input type="hidden" name="day" value="{{ selected_day }}">
         <label>Nuevo vehículo</label>
-        <select name="client_id" required>
-          {% for c in clients %}<option value="{{ c.id }}">{{ c.full_name }}</option>{% endfor %}
-        </select>
+        <select name="client_id" required>{% for c in clients %}<option value="{{ c.id }}">{{ c.full_name }}</option>{% endfor %}</select>
         <input name="plate" placeholder="Matrícula" required>
         <input name="make_model" placeholder="Modelo" required>
         <div><button class="btn btn-sm" type="submit">Guardar vehículo</button></div>
       </form>
     </div>
   </div>
-  <div class="panel">
-  {% if appointments %}
-  <table class="table">
-    <thead>
-      <tr>
-        <th>Hora</th>
-        <th>Cliente</th>
-        <th>Vehículo</th>
-        <th>Descripción</th>
-        <th>Estado</th>
-        <th>Acciones</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for appt in appointments %}
-      <tr>
-        <td>{{ appt.starts_at_local }}</td>
-        <td>{{ appt.client.full_name }}<div class="muted">{{ appt.client.phone }}</div></td>
-        <td>
-          <span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ appt.plate_label }}</span></span>
-          <div class="muted">{{ appt.vehicle.make_model }}</div>
-        </td>
-        <td>{{ appt.description }}</td>
-        <td><span class="badge badge-{{ appt.status }}">{{ appt.status_label }}</span></td>
-        <td>
-          <div class="actions">
-            <button class="btn btn-sm" type="button"
-              onclick='openEditModal({{ appt.id }}, {{ appt.client_id }}, {{ appt.vehicle_id }}, {{ appt.starts_at_value|tojson }}, {{ appt.description|tojson }}, {{ appt.status|tojson }})'>Editar</button>
-            {% if appt.status != 'completed' %}
-            <form method="post" action="/citas/{{ appt.id }}/status">
-              <input type="hidden" name="status" value="completed">
-              <input type="hidden" name="day" value="{{ selected_day }}">
-              <button class="btn btn-sm" type="submit">Completar</button>
-            </form>
-            {% endif %}
-            {% if appt.status != 'cancelled' %}
-            <form method="post" action="/citas/{{ appt.id }}/status">
-              <input type="hidden" name="status" value="cancelled">
-              <input type="hidden" name="day" value="{{ selected_day }}">
-              <button class="btn btn-sm btn-danger" type="submit">Cancelar</button>
-            </form>
-            {% endif %}
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <div class="empty">Aún no hay citas para este día. Añade la primera.</div>
-  {% endif %}
-</div>
 </div>
 
 <div class="modal-backdrop" id="appt-modal" onclick="if(event.target===this)closeModal()">
@@ -98,30 +115,18 @@
       <div class="form-grid">
         <div class="field">
           <label for="client_id">Cliente</label>
-          <select id="client_id" name="client_id" required>
-            {% for c in clients %}<option value="{{ c.id }}">{{ c.full_name }} · {{ c.phone }}</option>{% endfor %}
-          </select>
+          <select id="client_id" name="client_id" required>{% for c in clients %}<option value="{{ c.id }}">{{ c.full_name }} · {{ c.phone }}</option>{% endfor %}</select>
         </div>
         <div class="field">
           <label for="vehicle_id">Vehículo</label>
-          <select id="vehicle_id" name="vehicle_id" required>
-            {% for v in vehicles %}<option value="{{ v.id }}" data-client="{{ v.client_id }}">{{ v.plate }} · {{ v.make_model }}</option>{% endfor %}
-          </select>
+          <select id="vehicle_id" name="vehicle_id" required>{% for v in vehicles %}<option value="{{ v.id }}" data-client="{{ v.client_id }}">{{ v.plate }} · {{ v.make_model }}</option>{% endfor %}</select>
         </div>
-        <div class="field">
-          <label for="starts_at">Fecha y hora</label>
-          <input id="starts_at" name="starts_at" type="datetime-local" required>
-        </div>
+        <div class="field"><label for="starts_at">Fecha y hora</label><input id="starts_at" name="starts_at" type="datetime-local" required></div>
         <div class="field">
           <label for="status">Estado</label>
-          <select id="status" name="status">
-            {% for s in statuses %}<option value="{{ s.value }}">{{ status_labels[s.value] }}</option>{% endfor %}
-          </select>
+          <select id="status" name="status">{% for s in statuses %}<option value="{{ s.value }}">{{ status_labels[s.value] }}</option>{% endfor %}</select>
         </div>
-        <div class="field full">
-          <label for="description">Descripción</label>
-          <textarea id="description" name="description" required></textarea>
-        </div>
+        <div class="field full"><label for="description">Descripción</label><textarea id="description" name="description" required></textarea></div>
       </div>
       <div class="modal-actions">
         <button class="btn" type="button" onclick="closeModal()">Cancelar</button>
@@ -137,25 +142,14 @@ const form = document.getElementById('appt-form');
 const title = document.getElementById('modal-title');
 const submit = document.getElementById('modal-submit');
 function openCreateModal() {
-  form.action = '/citas';
-  title.textContent = 'Añadir cita';
-  submit.textContent = 'Guardar cita';
-  form.reset();
-  document.getElementById('starts_at').value = '{{ selected_day }}T09:00';
-  filterVehicles();
-  modal.classList.add('open');
+  form.action = '/citas'; title.textContent = 'Añadir cita'; submit.textContent = 'Guardar cita'; form.reset();
+  document.getElementById('starts_at').value = '{{ selected_day }}T09:00'; filterVehicles(); modal.classList.add('open');
 }
 function openEditModal(id, clientId, vehicleId, startsAt, description, status) {
-  form.action = '/citas/' + id + '/edit';
-  title.textContent = 'Editar cita';
-  submit.textContent = 'Guardar cambios';
-  document.getElementById('client_id').value = clientId;
-  filterVehicles();
-  document.getElementById('vehicle_id').value = vehicleId;
-  document.getElementById('starts_at').value = startsAt;
-  document.getElementById('description').value = description;
-  document.getElementById('status').value = status;
-  modal.classList.add('open');
+  form.action = '/citas/' + id + '/edit'; title.textContent = 'Editar cita'; submit.textContent = 'Guardar cambios';
+  document.getElementById('client_id').value = clientId; filterVehicles();
+  document.getElementById('vehicle_id').value = vehicleId; document.getElementById('starts_at').value = startsAt;
+  document.getElementById('description').value = description; document.getElementById('status').value = status; modal.classList.add('open');
 }
 function closeModal() { modal.classList.remove('open'); }
 function filterVehicles() {

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -51,11 +52,36 @@ def _view_items(appointments):
     return items
 
 
-def _render_citas(request: Request, db: Session, day: datetime | None = None):
+def _month_grid(year: int, month: int, selected_day: int, marked_days: set[int]):
+    cal = calendar.Calendar(firstweekday=0)
+    weeks = []
+    for week in cal.monthdayscalendar(year, month):
+        weeks.append(
+            [
+                {
+                    "day": day,
+                    "in_month": day != 0,
+                    "selected": day == selected_day,
+                    "has_appointments": day in marked_days,
+                }
+                for day in week
+            ]
+        )
+    return weeks
+
+
+def _render_citas(
+    request: Request, db: Session, day: datetime | None = None, error: str | None = None
+):
     now_local = day.astimezone(MADRID) if day else datetime.now(MADRID)
     appointments = appointment_service.list_appointments(db, day=now_local)
     clients = client_service.list_clients(db)
     vehicles = vehicle_service.list_vehicles(db)
+    marked_days = appointment_service.appointment_days_in_month(db, now_local.year, now_local.month)
+    prev_month = now_local.month - 1 or 12
+    prev_year = now_local.year - 1 if now_local.month == 1 else now_local.year
+    next_month = now_local.month % 12 + 1
+    next_year = now_local.year + 1 if now_local.month == 12 else now_local.year
     return templates.TemplateResponse(
         request,
         "citas/index.html",
@@ -63,11 +89,18 @@ def _render_citas(request: Request, db: Session, day: datetime | None = None):
             "active_nav": "citas",
             "today_label": now_local.strftime("Agenda · %d/%m/%Y"),
             "selected_day": now_local.strftime("%Y-%m-%d"),
+            "month_label": now_local.strftime("%B %Y").capitalize(),
+            "calendar_weeks": _month_grid(
+                now_local.year, now_local.month, now_local.day, marked_days
+            ),
+            "prev_month_day": f"{prev_year:04d}-{prev_month:02d}-01",
+            "next_month_day": f"{next_year:04d}-{next_month:02d}-01",
             "appointments": _view_items(appointments),
             "clients": clients,
             "vehicles": vehicles,
             "statuses": list(AppointmentStatus),
             "status_labels": STATUS_LABELS,
+            "error": error,
         },
     )
 
@@ -85,6 +118,7 @@ def citas_page(request: Request, day: str | None = None, db: Session = Depends(g
 
 @router.post("/citas")
 def create_cita(
+    request: Request,
     client_id: int = Form(...),
     vehicle_id: int = Form(...),
     starts_at: str = Form(...),
@@ -92,23 +126,30 @@ def create_cita(
     status: str = Form(AppointmentStatus.PENDING.value),
     db: Session = Depends(get_db),
 ):
-    dt = datetime.strptime(starts_at, "%Y-%m-%dT%H:%M").replace(tzinfo=MADRID)
-    appointment_service.create_appointment(
-        db,
-        AppointmentCreate(
-            client_id=client_id,
-            vehicle_id=vehicle_id,
-            starts_at=dt,
-            description=description,
-            status=AppointmentStatus(status),
-        ),
-    )
+    try:
+        dt = datetime.strptime(starts_at, "%Y-%m-%dT%H:%M").replace(tzinfo=MADRID)
+    except ValueError:
+        return _render_citas(request, db, error="Fecha u hora no válida.")
+    try:
+        appointment_service.create_appointment(
+            db,
+            AppointmentCreate(
+                client_id=client_id,
+                vehicle_id=vehicle_id,
+                starts_at=dt,
+                description=description,
+                status=AppointmentStatus(status),
+            ),
+        )
+    except appointment_service.AppointmentValidationError as exc:
+        return _render_citas(request, db, day=dt, error=str(exc))
     return RedirectResponse(url=f"/?day={dt.strftime('%Y-%m-%d')}", status_code=303)
 
 
 @router.post("/citas/{appointment_id}/edit")
 def edit_cita(
     appointment_id: int,
+    request: Request,
     client_id: int = Form(...),
     vehicle_id: int = Form(...),
     starts_at: str = Form(...),
@@ -116,18 +157,24 @@ def edit_cita(
     status: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    dt = datetime.strptime(starts_at, "%Y-%m-%dT%H:%M").replace(tzinfo=MADRID)
-    appointment_service.update_appointment(
-        db,
-        appointment_id,
-        AppointmentUpdate(
-            client_id=client_id,
-            vehicle_id=vehicle_id,
-            starts_at=dt,
-            description=description,
-            status=AppointmentStatus(status),
-        ),
-    )
+    try:
+        dt = datetime.strptime(starts_at, "%Y-%m-%dT%H:%M").replace(tzinfo=MADRID)
+    except ValueError:
+        return _render_citas(request, db, error="Fecha u hora no válida.")
+    try:
+        appointment_service.update_appointment(
+            db,
+            appointment_id,
+            AppointmentUpdate(
+                client_id=client_id,
+                vehicle_id=vehicle_id,
+                starts_at=dt,
+                description=description,
+                status=AppointmentStatus(status),
+            ),
+        )
+    except appointment_service.AppointmentValidationError as exc:
+        return _render_citas(request, db, day=dt, error=str(exc))
     return RedirectResponse(url=f"/?day={dt.strftime('%Y-%m-%d')}", status_code=303)
 
 
@@ -157,15 +204,25 @@ def quick_create_client(
 
 @router.post("/citas/vehiculos")
 def quick_create_vehicle(
+    request: Request,
     client_id: int = Form(...),
     plate: str = Form(...),
     make_model: str = Form(...),
     day: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    vehicle_service.create_vehicle(
-        db,
-        VehicleCreate(client_id=client_id, plate=plate, make_model=make_model),
-    )
+    day_dt = None
+    if day:
+        try:
+            day_dt = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=MADRID)
+        except ValueError:
+            day_dt = None
+    try:
+        vehicle_service.create_vehicle(
+            db,
+            VehicleCreate(client_id=client_id, plate=plate, make_model=make_model),
+        )
+    except vehicle_service.PlateAlreadyExistsError as exc:
+        return _render_citas(request, db, day=day_dt, error=str(exc))
     target = f"/?day={day}" if day else "/"
     return RedirectResponse(url=target, status_code=303)
