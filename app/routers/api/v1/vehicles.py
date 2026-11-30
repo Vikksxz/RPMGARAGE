@@ -19,3 +19,11 @@ def create_vehicle(data: VehicleCreate, db: Session = Depends(get_db)):
 @router.get("/vehicles", response_model=list[VehicleRead])
 def list_vehicles(db: Session = Depends(get_db)):
     return vehicle_service.list_vehicles(db)
+
+
+@router.get("/vehicles/{vehicle_id}", response_model=VehicleRead)
+def get_vehicle(vehicle_id: int, db: Session = Depends(get_db)):
+    vehicle = vehicle_service.get_vehicle(db, vehicle_id)
+    if vehicle is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found")
+    return vehicle

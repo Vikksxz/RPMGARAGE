@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ plate_label }} - RPMGARAGE{% endblock %}
+{% block page_title %}{{ vehicle.make_model }}{% endblock %}
+{% block page_subtitle %}
+<p>
+  <span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ plate_label }}</span></span>
+  <span class="muted" style="margin-left:8px;">{{ vehicle.client.full_name if vehicle.client else '' }}</span>
+</p>
+{% endblock %}
+{% block page_actions %}<a class="btn" href="/clientes/{{ vehicle.client_id }}">Volver a ficha</a>{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">FICHA DEL VEHÍCULO</strong>
+    <div style="margin-top:12px; display:grid; grid-template-columns:repeat(4,1fr); gap:12px;">
+      <div><span class="muted">Matrícula</span><div><span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ plate_label }}</span></span></div></div>
+      <div><span class="muted">Modelo</span><div>{{ vehicle.make_model }}</div></div>
+      <div><span class="muted">Año</span><div>{{ vehicle.year or '—' }}</div></div>
+      <div><span class="muted">Km</span><div>{{ vehicle.last_km or '—' }}</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="padding:16px; border-bottom:1px solid var(--line);"><strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">HISTORIAL</strong></div>
+    {% if history %}
+    <table class="table">
+      <thead><tr><th>Fecha</th><th>Descripción</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td>{{ item.date }}</td>
+          <td>{{ item.description }}</td>
+          <td><span class="badge badge-{{ item.status }}">{{ item.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">Este vehículo aún no tiene historial.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

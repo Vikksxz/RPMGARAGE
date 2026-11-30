@@ -11,6 +11,7 @@ from app.routers.api.v1.clients import router as clients_router
 from app.routers.api.v1.health import router as health_router
 from app.routers.api.v1.vehicles import router as vehicles_router
 from app.routers.pages.citas import router as citas_page_router
+from app.routers.pages.clientes import router as clientes_page_router
 
 
 def create_app() -> FastAPI:
@@ -27,6 +28,7 @@ def create_app() -> FastAPI:
     app.include_router(vehicles_router, prefix="/api/v1", tags=["vehicles"])
     app.include_router(appointments_router, prefix="/api/v1", tags=["appointments"])
     app.include_router(citas_page_router, tags=["pages"])
+    app.include_router(clientes_page_router, tags=["pages"])
     return app
 
 

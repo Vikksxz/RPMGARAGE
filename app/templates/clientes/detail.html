@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ client.full_name }} - RPMGARAGE{% endblock %}
+{% block page_title %}{{ client.full_name }}{% endblock %}
+{% block page_subtitle %}<p>{{ client.phone }}{% if client.email %} · {{ client.email }}{% endif %}</p>{% endblock %}
+{% block page_actions %}<a class="btn" href="/clientes">Volver a clientes</a>{% endblock %}
+{% block content %}
+<div class="layout-citas">
+  <div class="stack">
+    <div class="panel" style="padding:16px;">
+      <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">FICHA DE CONTACTO</strong>
+      <div style="margin-top:12px; display:grid; gap:8px;">
+        <div><span class="muted">Nombre</span><div>{{ client.full_name }}</div></div>
+        <div><span class="muted">Teléfono</span><div>{{ client.phone }}</div></div>
+        <div><span class="muted">Email</span><div>{{ client.email or '—' }}</div></div>
+        <div><span class="muted">Notas</span><div>{{ client.notes or '—' }}</div></div>
+      </div>
+    </div>
+    <div class="panel" style="padding:16px;">
+      <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">AÑADIR VEHÍCULO</strong>
+      <form method="post" action="/clientes/{{ client.id }}/vehiculos" class="stack" style="margin-top:12px;">
+        <div class="field"><label>Matrícula</label><input name="plate" required></div>
+        <div class="field"><label>Modelo</label><input name="make_model" required></div>
+        <div class="field"><label>Año</label><input name="year" type="number"></div>
+        <div class="field"><label>Color</label><input name="color"></div>
+        <button class="btn btn-primary" type="submit">Guardar vehículo</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">GARAJE</strong>
+    <div class="stack" style="margin-top:12px;">
+      {% for v in vehicles %}
+      <div style="border:1px solid var(--line); border-radius:8px; padding:14px; display:flex; justify-content:space-between; gap:12px; align-items:center;">
+        <div>
+          <div class="row" style="margin-bottom:6px;">
+            <span class="plate"><span class="plate-e">E</span><span class="plate-num">{{ v.plate_label }}</span></span>
+            <strong>{{ v.make_model }}</strong>
+          </div>
+          <div class="muted">{{ v.visits }} visitas · {{ v.total_invoiced }} facturado</div>
+        </div>
+        <a class="btn btn-sm" href="/vehiculos/{{ v.id }}">Ver historial</a>
+      </div>
+      {% else %}
+      <div class="empty">Este cliente aún no tiene vehículos en su garaje.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
