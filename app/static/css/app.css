@@ -70,4 +70,16 @@ button, input, select, textarea { font: inherit; }
 .btn-sm { padding: 4px 8px; font-size: 11px; }
 .btn-danger { border-color: rgba(224,92,92,.4); color: var(--danger); }
 .day-picker { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.calendar { padding: 16px; }
+.calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.calendar-header h2 { font-family: "Barlow Condensed", sans-serif; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.calendar-weekday { text-align: center; color: var(--muted); font-size: 11px; font-family: "Barlow Condensed", sans-serif; padding: 6px 0; text-transform: uppercase; }
+.calendar-day { display: block; text-align: center; padding: 8px 0; border-radius: var(--radius); color: var(--muted); position: relative; }
+.calendar-day.in-month { color: var(--text); }
+.calendar-day.in-month:hover { background: var(--accent-dim); color: var(--accent); }
+.calendar-day.selected { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(232,100,10,.4); }
+.calendar-day .dot { width: 4px; height: 4px; background: var(--accent); border-radius: 50%; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); }
+.layout-citas { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .layout-citas { grid-template-columns: 1fr; } }
 
