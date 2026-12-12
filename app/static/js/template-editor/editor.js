@@ -80,7 +80,22 @@ function renderSelect() {
 }
 
 function renderCanvas() {
-  canvas.querySelectorAll('.tpl-block').forEach(n => n.remove());
+  canvas.querySelectorAll('.tpl-block,.tpl-guide-line').forEach(n => n.remove());
+  if (document.getElementById('show-guides')?.checked) {
+    const m = 10; // mm margin guide
+    const lines = [
+      {left:m+'mm', top:m+'mm', width:(210-m*2)+'mm', height:'0', borderTop:'1px dashed rgba(232,100,10,.35)'},
+      {left:m+'mm', top:(297-m)+'mm', width:(210-m*2)+'mm', height:'0', borderTop:'1px dashed rgba(232,100,10,.35)'},
+      {left:m+'mm', top:m+'mm', width:'0', height:(297-m*2)+'mm', borderLeft:'1px dashed rgba(232,100,10,.35)'},
+      {left:(210-m)+'mm', top:m+'mm', width:'0', height:(297-m*2)+'mm', borderLeft:'1px dashed rgba(232,100,10,.35)'},
+    ];
+    for (const s of lines) {
+      const el = document.createElement('div');
+      el.className = 'tpl-guide-line';
+      Object.assign(el.style, {position:'absolute', pointerEvents:'none', zIndex:2, ...s});
+      canvas.appendChild(el);
+    }
+  }
   for (const b of layout.blocks) {
     ensureBlockDefaults(b);
     const el = document.createElement('div');
@@ -269,6 +284,7 @@ document.getElementById('btn-upload-logo').addEventListener('click', async () =>
   showMsg('Logo subido. Guarda la plantilla si ajustas su posición.');
 });
 
+document.getElementById('show-guides').addEventListener('change', () => renderCanvas());
 document.getElementById('zoom').addEventListener('change', (e) => {
   canvas.style.transform = `scale(${e.target.value})`;
   canvas.style.marginBottom = ((parseFloat(e.target.value) - 1) * 297) + 'mm';

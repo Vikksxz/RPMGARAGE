@@ -124,3 +124,23 @@ def test_lines_block_column_widths_render() -> None:
     html = render_document_html(doc, layout)
     assert "colgroup" in html
     assert "--row-pad:3" in html
+
+
+def test_logo_svg_upload_is_sanitized(client: TestClient) -> None:
+    svg = b'''<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
+    <script>alert(1)</script>
+    <a href="javascript:alert(1)"><text x="0" y="10" onclick="alert(1)">X</text></a>
+    </svg>'''
+    res = client.post(
+        "/ajustes/plantilla/logo",
+        files={"file": ("logo.svg", svg, "image/svg+xml")},
+    )
+    assert res.status_code == 200
+    layout = load_layout()
+    logo = next(b for b in layout["blocks"] if b["type"] == "logo")
+    # stored file is sanitized
+    from app.config import get_settings
+    data = (get_settings().data_dir / "templates" / logo["image"]).read_bytes().decode("utf-8")
+    assert "<script" not in data.lower()
+    assert "onclick" not in data.lower()
+    assert "javascript:" not in data.lower()

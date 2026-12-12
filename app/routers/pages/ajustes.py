@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
 
 ALLOWED_GUIDE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+ALLOWED_LOGO_TYPES = {**ALLOWED_GUIDE_TYPES, "image/svg+xml": "svg"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MANDATORY_BLOCKS = {"issuer", "doc_meta", "client", "lines", "totals"}
 
@@ -128,6 +130,26 @@ def _validate_layout(layout: dict[str, Any]) -> list[str]:
                 )
                 break
     return errors
+
+
+def _sanitize_svg(data: bytes) -> bytes:
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("latin-1", errors="ignore")
+    # remove scripts/foreignObject and event handlers / javascript urls
+    text = re.sub(r"(?is)<\s*(script|foreignObject)\b.*?<\s*/\s*\1\s*>", "", text)
+    text = re.sub(r"(?is)<\s*(script|foreignObject)\b[^>]*/\s*>", "", text)
+    text = re.sub(r"(?is)\s+on\w+\s*=\s*(['\"]).*?\1", "", text)
+    text = re.sub(r"(?is)\s+on\w+\s*=\s*[^\s>]+", "", text)
+    text = re.sub(
+        r"(?is)\b(href|xlink:href)\s*=\s*(['\"])\s*(javascript:|https?:)[^'\"]*\2",
+        "",
+        text,
+    )
+    if "<svg" not in text.lower():
+        raise ValueError("SVG no válido.")
+    return text.encode("utf-8")
 
 
 def _clean_layout(layout: dict[str, Any]) -> dict[str, Any]:
@@ -269,29 +291,26 @@ def plantilla_restore():
 async def plantilla_guia_upload(file: UploadFile = File(...)):
     if file.content_type not in ALLOWED_GUIDE_TYPES:
         return JSONResponse(
-            {"ok": False, "error": "Formato no válido. Usa JPG, PNG o WebP."},
+            {"ok": False, "error": "Usa JPG, PNG o WebP. Si es PDF, expórtalo a imagen."},
             status_code=400,
         )
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
-        return JSONResponse({"ok": False, "error": "La imagen supera 10 MB."}, status_code=400)
+        return JSONResponse({"ok": False, "error": "El archivo supera 10 MB."}, status_code=400)
+    settings = get_settings()
+    settings.ensure_data_dirs()
+    ext = ALLOWED_GUIDE_TYPES[file.content_type]
     try:
         img = Image.open(io.BytesIO(data))
         img.load()
     except (UnidentifiedImageError, OSError):
         return JSONResponse({"ok": False, "error": "La imagen no se pudo leer."}, status_code=400)
-    # Reprocess to strip metadata / normalize
     img = img.convert("RGB")
-    # keep reasonable size for guide
     img.thumbnail((2480, 3508), Image.LANCZOS)
-    settings = get_settings()
-    settings.ensure_data_dirs()
-    ext = ALLOWED_GUIDE_TYPES[file.content_type]
     name = f"guide.{ext}"
     out = Path(settings.data_dir) / "templates" / name
     fmt = "JPEG" if ext == "jpg" else ext.upper()
     img.save(out, format=fmt, quality=90 if fmt == "JPEG" else None)
-    # update layout background reference
     layout = load_layout()
     bg = layout.setdefault("background", {})
     bg["image"] = name
@@ -326,42 +345,50 @@ def plantilla_preview(kind: str = "invoice"):
 
 @router.post("/ajustes/plantilla/logo")
 async def plantilla_logo_upload(file: UploadFile = File(...)):
-    if file.content_type not in ALLOWED_GUIDE_TYPES:
+    if file.content_type not in ALLOWED_LOGO_TYPES:
         return JSONResponse(
-            {"ok": False, "error": "Formato no válido. Usa JPG, PNG o WebP."},
+            {"ok": False, "error": "Formato no válido. Usa PNG, JPG, WebP o SVG."},
             status_code=400,
         )
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
         return JSONResponse({"ok": False, "error": "La imagen supera 10 MB."}, status_code=400)
-    try:
-        img = Image.open(io.BytesIO(data))
-        img.load()
-    except (UnidentifiedImageError, OSError):
-        return JSONResponse({"ok": False, "error": "La imagen no se pudo leer."}, status_code=400)
-    # preserve transparency for PNG/WebP logos
-    ext = ALLOWED_GUIDE_TYPES[file.content_type]
-    if ext == "jpg":
-        img = img.convert("RGB")
-    else:
-        img = img.convert("RGBA")
-    img.thumbnail((1200, 600), Image.LANCZOS)
     settings = get_settings()
     settings.ensure_data_dirs()
+    ext = ALLOWED_LOGO_TYPES[file.content_type]
     name = f"logo.{ext}"
     out = Path(settings.data_dir) / "templates" / name
-    fmt = "JPEG" if ext == "jpg" else ext.upper()
-    save_kwargs = {"format": fmt}
-    if fmt == "JPEG":
-        save_kwargs["quality"] = 90
-    img.save(out, **save_kwargs)
+    if ext == "svg":
+        try:
+            safe = _sanitize_svg(data)
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "SVG no válido."}, status_code=400)
+        out.write_bytes(safe)
+    else:
+        try:
+            img = Image.open(io.BytesIO(data))
+            img.load()
+        except (UnidentifiedImageError, OSError):
+            return JSONResponse(
+                {"ok": False, "error": "La imagen no se pudo leer."}, status_code=400
+            )
+        if ext == "jpg":
+            img = img.convert("RGB")
+        else:
+            img = img.convert("RGBA")
+        img.thumbnail((1200, 600), Image.LANCZOS)
+        fmt = "JPEG" if ext == "jpg" else ext.upper()
+        save_kwargs = {"format": fmt}
+        if fmt == "JPEG":
+            save_kwargs["quality"] = 90
+        img.save(out, **save_kwargs)
 
     layout = load_layout()
     layout["logo"] = {"image": name}
     # ensure logo block exists
     if not any(b.get("type") == "logo" for b in layout.get("blocks", [])):
         layout.setdefault("blocks", []).insert(0, {
-            "id": "logo", "type": "logo", "x": 15, "y": 5, "w": 35, "h": 18,
+            "id": "logo", "type": "logo", "x": 15, "y": 2, "w": 30, "h": 10,
             "font_size": 10, "align": "left", "bold": False, "color": "#1a1d22",
             "visible": True, "image": name,
         })
