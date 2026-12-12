@@ -59,7 +59,7 @@ def _sample_doc(kind: str = "invoice") -> dict[str, Any]:
     }
     if many:
         extra = []
-        for i in range(4, 14):
+        for i in range(4, 24):
             extra.append({
                 "concept": f"Línea de ejemplo {i}",
                 "quantity": 1,
@@ -67,9 +67,9 @@ def _sample_doc(kind: str = "invoice") -> dict[str, Any]:
                 "total": "25,00 €",
             })
         base["lines"] = base["lines"] + extra
-        base["subtotal"] = "465,00 €"
-        base["vat"] = "97,65 €"
-        base["total"] = "562,65 €"
+        base["subtotal"] = "715,00 €"
+        base["vat"] = "150,15 €"
+        base["total"] = "865,15 €"
     if kind == "no_vat":
         base.update({
             "doc_title": "Factura",
