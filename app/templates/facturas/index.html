@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Facturas - RPMGARAGE{% endblock %}
+{% block page_title %}Facturas{% endblock %}
+{% block page_subtitle %}<p>Facturas emitidas y borradores</p>{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-primary" href="/facturas/nueva">Nueva factura</a>
+{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div class="panel">
+    {% if invoices %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Número</th><th>Cliente</th><th>Vehículo</th><th>Estado</th><th class="num">Total</th><th>Fecha</th><th></th></tr></thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr>
+            <td>{{ inv.number or ('Borrador #' ~ inv.id) }}</td>
+            <td>{{ inv.client.full_name if inv.client else inv.client_id }}</td>
+            <td class="muted">{{ inv.vehicle.plate|plate if inv.vehicle else '' }} {{ inv.vehicle.make_model if inv.vehicle else '' }}</td>
+            <td><span class="badge badge-{{ inv.status }}">{{ 'Emitida' if inv.status == 'issued' else 'Borrador' }}</span></td>
+            <td class="num">{{ inv.total_cents|euros }}</td>
+            <td class="muted">{{ inv.issue_date.strftime('%d/%m/%Y') if inv.issue_date else '—' }}</td>
+            <td><a class="btn btn-sm" href="/facturas/{{ inv.id }}" aria-label="Abrir factura {{ inv.number or inv.id }}">Abrir</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">No hay facturas todavía.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

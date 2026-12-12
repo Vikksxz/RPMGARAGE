@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Factura rectificativa' if inv.rectifies_invoice_id else 'Factura' }} {{ inv.number or ('#' ~ inv.id) }} - RPMGARAGE{% endblock %}
+{% block page_title %}{{ 'Factura rectificativa' if inv.rectifies_invoice_id else 'Factura' }} {{ inv.number or ('Borrador #' ~ inv.id) }}{% endblock %}
+{% block page_subtitle %}
+  <p>
+    <span class="badge badge-{{ inv.status }}">{{ 'Emitida' if inv.status == 'issued' else 'Borrador' }}</span>
+    {% if inv.rectifies_invoice_id %}
+    <span class="muted">· Rectifica {{ inv.rectifies_invoice.number if inv.rectifies_invoice and inv.rectifies_invoice.number else ('#' ~ inv.rectifies_invoice_id) }}</span>
+    {% endif %}
+  </p>
+{% endblock %}
+{% block page_actions %}
+  {% if inv.status == 'draft' %}<a class="btn" href="/facturas/{{ inv.id }}/editar">Editar factura</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div class="panel" style="padding:16px;">
+    <div class="form-grid">
+      <div class="field"><label>Cliente</label><div>{{ inv.client.full_name if inv.client else inv.client_id }}</div></div>
+      <div class="field"><label>Vehículo</label><div>{{ inv.vehicle.plate|plate if inv.vehicle else '' }} {{ inv.vehicle.make_model if inv.vehicle else '' }}</div></div>
+      <div class="field"><label>Fecha emisión</label><div>{{ inv.issue_date.strftime('%d/%m/%Y') if inv.issue_date else '—' }}</div></div>
+      <div class="field"><label>IVA</label><div>{{ ('Sí (' ~ inv.vat_rate ~ '%)') if inv.with_vat else 'No' }}</div></div>
+      {% if not inv.with_vat %}
+      <div class="field full"><label>Motivo exención IVA</label><div>{{ inv.vat_exempt_reason or '—' }}</div></div>
+      {% endif %}
+      <div class="field full"><label>Notas</label><div>{{ inv.notes or '—' }}</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Concepto</th><th class="num">Cant.</th><th class="num">Precio unit.</th><th class="num">Total línea</th></tr></thead>
+        <tbody>
+          {% for line in inv.lines %}
+          <tr>
+            <td>{{ line.concept }}</td>
+            <td class="num">{{ line.quantity }}</td>
+            <td class="num">{{ line.unit_price_cents|euros }}</td>
+            <td class="num">{{ line.line_total_cents|euros }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:16px; text-align:right; font-variant-numeric: tabular-nums;">
+      <div>Base imponible: <strong>{{ inv.subtotal_cents|euros }}</strong></div>
+      <div>IVA: <strong>{{ inv.vat_cents|euros }}</strong></div>
+      <div style="font-size:1.2em; margin-top:4px;">Total: <strong>{{ inv.total_cents|euros }}</strong></div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:16px; display:flex; gap:8px; flex-wrap:wrap;">
+    {% if inv.status == 'draft' %}
+    <form method="post" action="/facturas/{{ inv.id }}/emitir" onsubmit="return confirm('¿Emitir esta factura? Se asignará un número correlativo y quedará bloqueada.');">
+      <button class="btn btn-primary" type="submit">Emitir factura</button>
+    </form>
+    {% endif %}
+    {% if inv.status != 'issued' %}
+    <form method="post" action="/facturas/{{ inv.id }}/pdf">
+      <button class="btn" type="submit">Generar PDF</button>
+    </form>
+    {% endif %}
+    {% if inv.pdf_path %}
+    <a class="btn" href="/facturas/{{ inv.id }}/pdf">Descargar PDF</a>
+    {% endif %}
+    {% if inv.status == 'issued' %}
+    <form method="post" action="/facturas/{{ inv.id }}/rectificar" onsubmit="return confirm('¿Crear una factura rectificativa en borrador para esta factura?');">
+      <button class="btn" type="submit">Crear factura rectificativa</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

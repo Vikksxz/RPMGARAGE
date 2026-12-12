@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Presupuesto {{ q.number or ('#' ~ q.id) }} - RPMGARAGE{% endblock %}
+{% block page_title %}Presupuesto {{ q.number or ('Borrador #' ~ q.id) }}{% endblock %}
+{% block page_subtitle %}
+  <p>
+    <span class="badge badge-{{ q.status }}">{{ status_label }}</span>
+    {% if expired %}<span class="badge badge-expired">Caducado</span>{% endif %}
+  </p>
+{% endblock %}
+{% block page_actions %}
+  {% if q.status in ['draft', 'issued'] %}<a class="btn" href="/presupuestos/{{ q.id }}/editar">Editar presupuesto</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div class="panel" style="padding:16px;">
+    <div class="form-grid">
+      <div class="field"><label>Cliente</label><div>{{ q.client.full_name if q.client else q.client_id }}</div></div>
+      <div class="field"><label>Vehículo</label><div>{{ q.vehicle.plate|plate if q.vehicle else '' }} {{ q.vehicle.make_model if q.vehicle else '' }}</div></div>
+      <div class="field"><label>Fecha emisión</label><div>{{ q.issue_date.strftime('%d/%m/%Y') if q.issue_date else '—' }}</div></div>
+      <div class="field"><label>Válido hasta</label><div>{{ q.valid_until.strftime('%d/%m/%Y') if q.valid_until else '—' }}</div></div>
+      <div class="field"><label>IVA</label><div>{{ 'Sí' if q.with_vat else 'No' }} ({{ q.vat_rate }}%)</div></div>
+      <div class="field full"><label>Notas</label><div>{{ q.notes or '—' }}</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Concepto</th><th class="num">Cant.</th><th class="num">Precio unit.</th><th class="num">Total línea</th></tr></thead>
+        <tbody>
+          {% for line in q.lines %}
+          <tr>
+            <td>{{ line.concept }}</td>
+            <td class="num">{{ line.quantity }}</td>
+            <td class="num">{{ line.unit_price_cents|euros }}</td>
+            <td class="num">{{ line.line_total_cents|euros }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:16px; text-align:right; font-variant-numeric: tabular-nums;">
+      <div>Base imponible: <strong>{{ q.subtotal_cents|euros }}</strong></div>
+      <div>IVA: <strong>{{ q.vat_cents|euros }}</strong></div>
+      <div style="font-size:1.2em; margin-top:4px;">Total: <strong>{{ q.total_cents|euros }}</strong></div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:16px; display:flex; gap:8px; flex-wrap:wrap;">
+    {% if q.status == 'draft' %}
+    <form method="post" action="/presupuestos/{{ q.id }}/emitir" onsubmit="return confirm('¿Emitir este presupuesto? Se asignará un número correlativo.');">
+      <button class="btn btn-primary" type="submit">Emitir presupuesto</button>
+    </form>
+    {% endif %}
+    {% if q.status == 'issued' %}
+    <form method="post" action="/presupuestos/{{ q.id }}/estado/accepted" onsubmit="return confirm('¿Marcar este presupuesto como aceptado?');">
+      <button class="btn btn-primary" type="submit">Marcar aceptado</button>
+    </form>
+    <form method="post" action="/presupuestos/{{ q.id }}/estado/rejected" onsubmit="return confirm('¿Marcar este presupuesto como rechazado?');">
+      <button class="btn" type="submit">Marcar rechazado</button>
+    </form>
+    {% endif %}
+    {% if q.status == 'accepted' %}
+    <form method="post" action="/presupuestos/{{ q.id }}/convertir-factura" onsubmit="return confirm('¿Preparar borrador de factura desde este presupuesto?');">
+      <button class="btn btn-primary" type="submit">Convertir en factura</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/presupuestos/{{ q.id }}/pdf">
+      <button class="btn" type="submit">Generar PDF</button>
+    </form>
+    {% if q.pdf_path %}
+    <a class="btn" href="/presupuestos/{{ q.id }}/pdf">Descargar PDF</a>
+    <form method="post" action="/presupuestos/{{ q.id }}/pdf/abrir">
+      <button class="btn" type="submit">Abrir PDF</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

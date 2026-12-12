@@ -12,7 +12,7 @@
 {% endblock %}
 {% block content %}
 <div class="stack">
-  {% if error %}
+  {% if error and not form_data %}
   <div class="panel" style="padding:12px 16px; border-color: rgba(224,92,92,.4); color: var(--danger);">Error: {{ error }}</div>
   {% endif %}
   <div class="layout-citas">
@@ -110,8 +110,11 @@
 
 <div class="modal-backdrop" id="appt-modal" onclick="if(event.target===this)closeModal()">
   <div class="modal">
-    <h2 id="modal-title">Añadir cita</h2>
-    <form id="appt-form" method="post" action="/citas">
+    <h2 id="modal-title">{{ 'Editar cita' if form_data and form_data.get('id') else 'Añadir cita' }}</h2>
+    {% if error and form_data %}
+    <div class="alert error" role="alert" style="margin-bottom:12px;">{{ error }}</div>
+    {% endif %}
+    <form id="appt-form" method="post" action="{{ form_action or '/citas' }}">
       <div class="form-grid">
         <div class="field">
           <label for="client_id">Cliente</label>
@@ -119,18 +122,18 @@
         </div>
         <div class="field">
           <label for="vehicle_id">Vehículo</label>
-          <select id="vehicle_id" name="vehicle_id" required>{% for v in vehicles %}<option value="{{ v.id }}" data-client="{{ v.client_id }}">{{ v.plate }} · {{ v.make_model }}</option>{% endfor %}</select>
+          <select id="vehicle_id" name="vehicle_id" required>{% for v in vehicles %}<option value="{{ v.id }}" data-client="{{ v.client_id }}" {% if form_data and form_data.vehicle_id|string == v.id|string %}selected{% endif %}>{{ v.plate }} · {{ v.make_model }}</option>{% endfor %}</select>
         </div>
-        <div class="field"><label for="starts_at">Fecha y hora</label><input id="starts_at" name="starts_at" type="datetime-local" required></div>
+        <div class="field"><label for="starts_at">Fecha y hora</label><input id="starts_at" name="starts_at" type="datetime-local" required value="{{ form_data.starts_at if form_data else '' }}"></div>
         <div class="field">
           <label for="status">Estado</label>
-          <select id="status" name="status">{% for s in statuses %}<option value="{{ s.value }}">{{ status_labels[s.value] }}</option>{% endfor %}</select>
+          <select id="status" name="status">{% for s in statuses %}<option value="{{ s.value }}" {% if form_data and form_data.status == s.value %}selected{% endif %}>{{ status_labels[s.value] }}</option>{% endfor %}</select>
         </div>
         <div class="field full"><label for="description">Descripción</label><textarea id="description" name="description" required></textarea></div>
       </div>
       <div class="modal-actions">
         <button class="btn" type="button" onclick="closeModal()">Cancelar</button>
-        <button class="btn btn-primary" type="submit" id="modal-submit">Guardar cita</button>
+        <button class="btn btn-primary" type="submit" id="modal-submit">{{ 'Guardar cambios' if form_data and form_data.get('id') else 'Guardar cita' }}</button>
       </div>
     </form>
   </div>
@@ -143,15 +146,28 @@ const title = document.getElementById('modal-title');
 const submit = document.getElementById('modal-submit');
 function openCreateModal() {
   form.action = '/citas'; title.textContent = 'Añadir cita'; submit.textContent = 'Guardar cita'; form.reset();
-  document.getElementById('starts_at').value = '{{ selected_day }}T09:00'; filterVehicles(); modal.classList.add('open');
+  document.getElementById('client_search').value = '';
+  document.getElementById('starts_at').value = '{{ selected_day }}T09:00'; filterClients(); filterVehicles(); modal.classList.add('open');
 }
 function openEditModal(id, clientId, vehicleId, startsAt, description, status) {
   form.action = '/citas/' + id + '/edit'; title.textContent = 'Editar cita'; submit.textContent = 'Guardar cambios';
+  document.getElementById('client_search').value = ''; filterClients();
   document.getElementById('client_id').value = clientId; filterVehicles();
   document.getElementById('vehicle_id').value = vehicleId; document.getElementById('starts_at').value = startsAt;
   document.getElementById('description').value = description; document.getElementById('status').value = status; modal.classList.add('open');
 }
 function closeModal() { modal.classList.remove('open'); }
+function filterClients() {
+  const q = document.getElementById('client_search').value.toLowerCase().trim();
+  const sel = document.getElementById('client_id');
+  let first = null;
+  for (const opt of sel.options) {
+    const match = !q || (opt.dataset.search || '').includes(q);
+    opt.hidden = !match;
+    if (match && !first) first = opt;
+  }
+  if (sel.selectedOptions[0]?.hidden && first) { sel.value = first.value; filterVehicles(); }
+}
 function filterVehicles() {
   const clientId = document.getElementById('client_id').value;
   const vehicleSelect = document.getElementById('vehicle_id');
@@ -164,5 +180,8 @@ function filterVehicles() {
   if (vehicleSelect.selectedOptions[0]?.hidden && firstVisible) vehicleSelect.value = firstVisible.value;
 }
 document.getElementById('client_id').addEventListener('change', filterVehicles);
+{% if form_data %}
+modal.classList.add('open'); filterClients(); filterVehicles();
+{% endif %}
 </script>
 {% endblock %}

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar factura' if invoice else 'Nueva factura' }} - RPMGARAGE{% endblock %}
+{% block page_title %}{{ 'Editar factura' if invoice else 'Nueva factura' }}{% endblock %}
+{% block content %}
+{% set fd = form_data or {} %}
+{% set sel_client = fd.get('client_id', invoice.client_id if invoice else '') %}
+{% set sel_vehicle = fd.get('vehicle_id', invoice.vehicle_id if invoice else '') %}
+<div class="panel" style="padding:16px;">
+  {% if error %}<div class="alert error" role="alert" style="margin-bottom:12px;">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ '/facturas/' ~ invoice.id ~ '/editar' if invoice else '/facturas/nueva' }}">
+    <div class="form-grid">
+      <div class="field">
+        <label for="client_id">Cliente</label>
+        <select id="client_id" name="client_id" required>
+          <option value="">Selecciona un cliente</option>
+          {% for c in clients %}
+          <option value="{{ c.id }}" {% if sel_client|string == c.id|string %}selected{% endif %}>{{ c.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="vehicle_id">Vehículo</label>
+        <select id="vehicle_id" name="vehicle_id" required>
+          <option value="">Selecciona un vehículo</option>
+          {% for v in vehicles %}
+          <option value="{{ v.id }}" data-client="{{ v.client_id }}" {% if sel_vehicle|string == v.id|string %}selected{% endif %}>{{ v.plate|plate }} — {{ v.make_model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="vat_rate">Tipo IVA (%)</label>
+        <input id="vat_rate" name="vat_rate" type="number" min="0" max="100" value="{{ fd.get('vat_rate', invoice.vat_rate if invoice else 21) }}">
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="with_vat" name="with_vat" {% if fd.get('with_vat', invoice.with_vat if invoice else True) %}checked{% endif %}> Aplicar IVA</label>
+        <div class="help">Si no se aplica IVA, el motivo es obligatorio.</div>
+      </div>
+      <div class="field full" id="reason_wrap">
+        <label for="vat_exempt_reason">Motivo de exención de IVA</label>
+        <textarea id="vat_exempt_reason" name="vat_exempt_reason" rows="2" placeholder="Obligatorio solo si la factura va sin IVA">{{ fd.get('vat_exempt_reason', invoice.vat_exempt_reason if invoice else '') }}</textarea>
+      </div>
+      <div class="field full">
+        <label for="notes">Notas</label>
+        <textarea id="notes" name="notes" rows="3">{{ fd.get('notes', invoice.notes if invoice else '') }}</textarea>
+      </div>
+    </div>
+
+    <h3 style="margin:16px 0 8px;font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">LÍNEAS</h3>
+    <div class="help" id="price-help" style="margin-bottom:8px;">Precio unitario en euros (ej.: 1.234,56).</div>
+    {% if catalog_services %}
+    <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px;">
+      <div class="field" style="min-width:260px;flex:1;">
+        <label for="catalog_pick">Servicio del catálogo</label>
+        <select id="catalog_pick">
+          <option value="">Selecciona un servicio</option>
+          {% for s in catalog_services %}
+          <option value="{{ s.id }}" data-name="{{ s.name }}" data-price="{{ s.default_price_cents|euros_input }}">{{ s.name }} ({{ s.default_price_cents|euros }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="button" class="btn btn-sm" onclick="addCatalogLine()">Añadir desde catálogo</button>
+    </div>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="table" id="lines-table">
+        <thead><tr><th>Concepto</th><th style="width:100px;">Cant.</th><th style="width:150px;">Precio unit. (€)</th><th style="width:60px;"></th></tr></thead>
+        <tbody>
+          {% if invoice and invoice.lines %}
+            {% for line in invoice.lines %}
+            <tr>
+              <td><input name="line_concept" aria-label="Concepto línea {{ loop.index }}" value="{{ line.concept }}" required></td>
+              <td><input class="num" name="line_quantity" aria-label="Cantidad línea {{ loop.index }}" type="number" min="1" value="{{ line.quantity }}" required></td>
+              <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea {{ loop.index }}" inputmode="decimal" value="{{ line.unit_price_cents|euros_input }}" aria-describedby="price-help" required></td>
+              <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>
+            </tr>
+            {% endfor %}
+          {% elif fd.get('line_concept') %}
+            {% for concept in fd.get('line_concept', []) %}
+            <tr>
+              <td><input name="line_concept" aria-label="Concepto línea {{ loop.index }}" value="{{ concept }}" required></td>
+              <td><input class="num" name="line_quantity" aria-label="Cantidad línea {{ loop.index }}" type="number" min="1" value="{{ fd.get('line_quantity', [])[loop.index0] if fd.get('line_quantity')|length > loop.index0 else 1 }}" required></td>
+              <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea {{ loop.index }}" inputmode="decimal" value="{{ fd.get('line_unit_price_euros', [])[loop.index0] if fd.get('line_unit_price_euros')|length > loop.index0 else '0,00' }}" aria-describedby="price-help" required></td>
+              <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td><input name="line_concept" aria-label="Concepto línea 1" placeholder="Ej.: Cambio de aceite" required></td>
+              <td><input class="num" name="line_quantity" aria-label="Cantidad línea 1" type="number" min="1" value="1" required></td>
+              <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea 1" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
+              <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:8px;">
+      <button type="button" class="btn btn-sm" onclick="addLine()">Añadir línea</button>
+    </div>
+    <div style="margin-top:16px; display:flex; gap:8px;">
+      <button class="btn btn-primary" type="submit">Guardar factura</button>
+      <a class="btn" href="{{ '/facturas/' ~ invoice.id if invoice else '/facturas' }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+<script>
+function addLine() {
+  const tbody = document.querySelector('#lines-table tbody');
+  const n = tbody.querySelectorAll('tr').length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input name="line_concept" aria-label="Concepto línea ${n}" required></td>
+    <td><input class="num" name="line_quantity" aria-label="Cantidad línea ${n}" type="number" min="1" value="1" required></td>
+    <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea ${n}" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
+    <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>`;
+  tbody.appendChild(tr);
+}
+function addCatalogLine() {
+  const pick = document.getElementById('catalog_pick');
+  if (!pick || !pick.value) return;
+  const opt = pick.options[pick.selectedIndex];
+  const tbody = document.querySelector('#lines-table tbody');
+  const n = tbody.querySelectorAll('tr').length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input name="line_concept" aria-label="Concepto línea ${n}" required></td>
+    <td><input class="num" name="line_quantity" aria-label="Cantidad línea ${n}" type="number" min="1" value="1" required></td>
+    <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea ${n}" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
+    <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>`;
+  tbody.appendChild(tr);
+  tr.querySelector('input[name="line_concept"]').value = opt.dataset.name || '';
+  tr.querySelector('input[name="line_unit_price_euros"]').value = opt.dataset.price || '0,00';
+  pick.value = '';
+}
+function removeLine(btn) {
+  const tbody = document.querySelector('#lines-table tbody');
+  if (tbody.querySelectorAll('tr').length <= 1) return;
+  btn.closest('tr').remove();
+}
+function filterVehicles() {
+  const clientId = document.getElementById('client_id').value;
+  const vehicle = document.getElementById('vehicle_id');
+  let visibleSelected = false;
+  [...vehicle.options].forEach(opt => {
+    if (!opt.value) { opt.hidden = false; return; }
+    const show = !clientId || opt.dataset.client === clientId;
+    opt.hidden = !show;
+    if (show && opt.selected) visibleSelected = true;
+  });
+  if (!visibleSelected) vehicle.value = '';
+}
+function toggleReason() {
+  const on = document.getElementById('with_vat').checked;
+  document.getElementById('reason_wrap').style.display = on ? 'none' : '';
+}
+document.getElementById('client_id').addEventListener('change', filterVehicles);
+document.getElementById('with_vat').addEventListener('change', toggleReason);
+filterVehicles();
+toggleReason();
+</script>
+{% endblock %}

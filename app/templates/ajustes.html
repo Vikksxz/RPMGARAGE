@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Ajustes - RPMGARAGE{% endblock %}
+{% block page_title %}Ajustes{% endblock %}
+{% block page_subtitle %}<p>Datos del taller para facturas y presupuestos</p>{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div class="panel" style="padding:16px; max-width:760px;">
+    <form method="post" action="/ajustes">
+      <div class="form-grid">
+        <div class="field full">
+          <label for="name">Nombre del taller</label>
+          <input id="name" name="name" value="{{ issuer.name }}" required maxlength="200">
+        </div>
+        <div class="field">
+          <label for="tax_id">NIF / CIF</label>
+          <input id="tax_id" name="tax_id" value="{{ issuer.tax_id }}" maxlength="50" placeholder="Ej.: B12345678">
+        </div>
+        <div class="field">
+          <label for="phone">Teléfono</label>
+          <input id="phone" name="phone" value="{{ issuer.phone }}" maxlength="50">
+        </div>
+        <div class="field full">
+          <label for="address">Dirección</label>
+          <input id="address" name="address" value="{{ issuer.address }}" maxlength="300" placeholder="Calle, número, CP, localidad">
+        </div>
+        <div class="field full">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" value="{{ issuer.email }}" maxlength="200">
+        </div>
+      </div>
+      <div style="margin-top:16px; display:flex; gap:8px;">
+        <button class="btn btn-primary" type="submit">Guardar ajustes</button>
+      </div>
+    </form>
+  </div>
+  <div class="panel" style="padding:16px; max-width:760px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+      <div>
+        <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">PLANTILLA DE DOCUMENTOS</strong>
+        <p class="muted" style="margin:6px 0 0;">Coloca los bloques de factura/presupuesto sobre tu plantilla actual y guarda el diseño.</p>
+      </div>
+      <a class="btn btn-primary" href="/ajustes/plantilla">Abrir editor de plantilla</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

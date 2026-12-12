@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from pathlib import Path
+
+os.environ.setdefault("RPMGARAGE_SKIP_INIT_DB", "1")
 
 import pytest
 from fastapi.testclient import TestClient

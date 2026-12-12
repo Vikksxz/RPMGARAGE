@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.schemas.client import ClientCreate, ClientRead
+from app.schemas.client import ClientCreate, ClientRead, ClientUpdate
 from app.services import client_service
 
 router = APIRouter()
@@ -24,3 +24,27 @@ def get_client(client_id: int, db: Session = Depends(get_db)):
     if client is None:
         raise HTTPException(status_code=404, detail="Client not found")
     return client
+
+
+@router.put("/clients/{client_id}", response_model=ClientRead)
+def update_client(client_id: int, data: ClientUpdate, db: Session = Depends(get_db)):
+    try:
+        return client_service.update_client(db, client_id, data)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/clients/{client_id}/archive", response_model=ClientRead)
+def archive_client(client_id: int, db: Session = Depends(get_db)):
+    try:
+        return client_service.set_client_archived(db, client_id, True)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/clients/{client_id}/unarchive", response_model=ClientRead)
+def unarchive_client(client_id: int, db: Session = Depends(get_db)):
+    try:
+        return client_service.set_client_archived(db, client_id, False)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
