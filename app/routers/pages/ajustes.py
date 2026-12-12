@@ -13,7 +13,7 @@ from PIL import Image, UnidentifiedImageError
 
 from app.config import get_settings
 from app.documents.template_engine import load_layout, render_document_html, save_layout
-from app.services import settings_service
+from app.services import backup_service, settings_service
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
@@ -231,12 +231,16 @@ def _clean_layout(layout: dict[str, Any]) -> dict[str, Any]:
 @router.get("/ajustes", response_class=HTMLResponse)
 def ajustes_page(request: Request):
     issuer = settings_service.get_issuer()
+    backup = settings_service.get_backup_settings()
+    backups = backup_service.list_backups()[:5]
     return templates.TemplateResponse(
         request,
         "ajustes.html",
         {
             "active_nav": "ajustes",
             "issuer": issuer,
+            "backup": backup,
+            "backups": backups,
             "msg": request.query_params.get("msg"),
             "error": request.query_params.get("error"),
         },
@@ -254,6 +258,25 @@ async def ajustes_guardar(request: Request):
         "email": str(form.get("email") or ""),
     })
     return RedirectResponse("/ajustes?msg=Ajustes+guardados", status_code=303)
+
+
+@router.post("/ajustes/backup")
+async def ajustes_backup_guardar(request: Request):
+    form = await request.form()
+    settings_service.save_backup_settings(
+        directory=str(form.get("backup_directory") or ""),
+        keep=str(form.get("backup_keep") or "14"),
+    )
+    return RedirectResponse("/ajustes?msg=Configuración+de+copias+guardada", status_code=303)
+
+
+@router.post("/ajustes/backup/run")
+def ajustes_backup_run():
+    try:
+        backup_service.create_backup(auto=False)
+    except Exception as exc:
+        return RedirectResponse(f"/ajustes?error={exc}", status_code=303)
+    return RedirectResponse("/ajustes?msg=Copia+de+seguridad+creada", status_code=303)
 
 
 @router.get("/ajustes/plantilla", response_class=HTMLResponse)

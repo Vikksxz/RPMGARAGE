@@ -27,6 +27,11 @@ def create_app() -> FastAPI:
     settings = get_settings()
     settings.ensure_data_dirs()
     init_db()
+    try:
+        from app.services.backup_service import maybe_run_auto_backup
+        maybe_run_auto_backup()
+    except Exception:
+        pass
 
     app = FastAPI(title=settings.app_name)
     static_dir = Path(__file__).resolve().parent / "static"

@@ -44,5 +44,42 @@
       <a class="btn btn-primary" href="/ajustes/plantilla">Abrir editor de plantilla</a>
     </div>
   </div>
+
+  <div class="panel" style="padding:16px; max-width:760px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">COPIAS DE SEGURIDAD</strong>
+    <p class="muted" style="margin:6px 0 12px;">Copia automática diaria (al abrir la app) de base de datos, fotos, PDFs y plantillas. Se conservan las últimas N copias.</p>
+    <form method="post" action="/ajustes/backup">
+      <div class="form-grid">
+        <div class="field full">
+          <label for="backup_directory">Carpeta de destino</label>
+          <input id="backup_directory" name="backup_directory" value="{{ backup.directory }}" placeholder="Ej.: D:\Copias RPMGARAGE">
+        </div>
+        <div class="field">
+          <label for="backup_keep">Copias a conservar</label>
+          <input id="backup_keep" name="backup_keep" type="number" min="1" max="365" value="{{ backup.keep }}">
+        </div>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary" type="submit">Guardar configuración de copias</button>
+      </div>
+    </form>
+    <form method="post" action="/ajustes/backup/run" style="margin-top:8px;">
+      <button class="btn" type="submit">Crear copia ahora</button>
+    </form>
+    {% if backups %}
+    <div style="margin-top:12px;">
+      <div class="muted" style="margin-bottom:6px;">Últimas copias</div>
+      <ul style="margin:0; padding-left:18px;">
+        {% for b in backups %}
+        <li><span class="muted">{{ b.name }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    <details style="margin-top:12px;">
+      <summary class="muted" style="cursor:pointer;">Restauración (manual)</summary>
+      <p class="muted" style="margin:8px 0 0;">1) Cierra RPMGARAGE. 2) Copia el archivo <code>rpmgarage.db</code> de la copia elegida a la carpeta de datos de la app (por defecto <code>%LOCALAPPDATA%\RPMGARAGE</code>). 3) Si hace falta, restaura también las carpetas <code>photos</code>, <code>pdf</code> y <code>templates</code>. 4) Abre RPMGARAGE.</p>
+    </details>
+  </div>
 </div>
 {% endblock %}
