@@ -101,3 +101,26 @@ def test_logo_upload_adds_block_and_preview(client: TestClient) -> None:
     preview = client.get("/ajustes/plantilla/preview?kind=invoice")
     assert preview.status_code == 200
     assert "data:image/" in preview.text
+
+
+def test_lines_block_column_widths_render() -> None:
+    layout = load_layout()
+    for b in layout["blocks"]:
+        if b["type"] == "lines":
+            b["col_qty"] = 22
+            b["col_price"] = 30
+            b["col_total"] = 30
+            b["row_pad"] = 3
+    doc = {
+        "doc_title": "Factura",
+        "number": "2026-001",
+        "date": "01/01/2026",
+        "lines": [{"concept": "Test", "quantity": 1, "unit_price": "1,00 €", "total": "1,00 €"}],
+        "subtotal": "1,00 €",
+        "vat": "0,21 €",
+        "total": "1,21 €",
+        "vat_label": "Sí (21%)",
+    }
+    html = render_document_html(doc, layout)
+    assert "colgroup" in html
+    assert "--row-pad:3" in html

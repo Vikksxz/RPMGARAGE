@@ -19,6 +19,11 @@ const fields = {
   bold: document.getElementById('prop-bold'),
   visible: document.getElementById('prop-visible'),
   note: document.getElementById('prop-note'),
+  colQty: document.getElementById('prop-col-qty'),
+  colPrice: document.getElementById('prop-col-price'),
+  colTotal: document.getElementById('prop-col-total'),
+  rowPad: document.getElementById('prop-row-pad'),
+  linesProps: document.getElementById('lines-props'),
 };
 
 let selectedId = null;
@@ -102,6 +107,14 @@ function syncProps() {
   const isMandatory = mandatory.has(b.type);
   fields.visible.disabled = isMandatory;
   fields.note.textContent = isMandatory ? 'Este bloque es obligatorio y no se puede ocultar.' : 'Puedes ocultar este bloque si no lo necesitas.';
+  const isLines = b.type === 'lines';
+  fields.linesProps.style.display = isLines ? 'block' : 'none';
+  if (isLines) {
+    fields.colQty.value = b.col_qty ?? 18;
+    fields.colPrice.value = b.col_price ?? 28;
+    fields.colTotal.value = b.col_total ?? 28;
+    fields.rowPad.value = b.row_pad ?? 2;
+  }
   blockSelect.value = b.id;
 }
 
@@ -123,11 +136,17 @@ function applyProps() {
   b.color = fields.color.value;
   b.bold = fields.bold.checked;
   if (!mandatory.has(b.type)) b.visible = fields.visible.checked;
+  if (b.type === 'lines') {
+    b.col_qty = Math.max(8, parseFloat(fields.colQty.value || 18));
+    b.col_price = Math.max(10, parseFloat(fields.colPrice.value || 28));
+    b.col_total = Math.max(10, parseFloat(fields.colTotal.value || 28));
+    b.row_pad = Math.max(1, parseFloat(fields.rowPad.value || 2));
+  }
   renderCanvas();
   syncProps();
 }
 
-for (const el of [fields.x, fields.y, fields.w, fields.h, fields.fs, fields.align, fields.color, fields.bold, fields.visible]) {
+for (const el of [fields.x, fields.y, fields.w, fields.h, fields.fs, fields.align, fields.color, fields.bold, fields.visible, fields.colQty, fields.colPrice, fields.colTotal, fields.rowPad]) {
   el.addEventListener('change', () => { applyProps(); const warns = liveWarnings(); if (warns.length) showErr(warns[0]); else showMsg('Cambios sin guardar. Pulsa “Vista previa” o “Guardar plantilla”.'); });
 }
 

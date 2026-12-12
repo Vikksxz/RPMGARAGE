@@ -158,9 +158,17 @@ def _lines_rows_html(doc: dict[str, Any]) -> list[str]:
 
 def _render_lines_table(block: dict[str, Any], rows_html: str) -> str:
     body = rows_html or '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>'
+    qty = float(block.get("col_qty", 18))
+    price = float(block.get("col_price", 28))
+    total = float(block.get("col_total", 28))
+    row_pad = max(1.0, float(block.get("row_pad", 2)))
+    cols = (
+        f'<col style="width:auto"><col style="width:{qty}mm">'
+        f'<col style="width:{price}mm"><col style="width:{total}mm">'
+    )
     return (
         f'<div class="block" style="{_block_style(block)}">'
-        '<table class="lines"><thead><tr>'
+        f'<table class="lines" style="--row-pad:{row_pad}mm"><colgroup>{cols}</colgroup><thead><tr>'
         '<th>Concepto</th><th class="num">Cant.</th>'
         '<th class="num">Precio unit.</th><th class="num">Total</th>'
         f"</tr></thead><tbody>{body}</tbody></table></div>"
@@ -168,9 +176,10 @@ def _render_lines_table(block: dict[str, Any], rows_html: str) -> str:
 
 
 def _split_line_rows(block: dict[str, Any], rows: list[str]) -> list[list[str]]:
-    # conservative estimate: header + row heights in mm
+    # conservative estimate: header + row heights in mm (heuristic; long concepts may wrap)
     h = max(20.0, float(block.get("h", 100)))
-    row_h = max(7.0, float(block.get("font_size", 10)) * 0.45 + 4.0)
+    row_pad = max(1.0, float(block.get("row_pad", 2)))
+    row_h = max(7.0, float(block.get("font_size", 10)) * 0.45 + (row_pad * 2) + 2.0)
     first_capacity = max(1, int((h - 10.0) // row_h))
     cont_capacity = max(1, int((270.0 - float(block.get("y", 15)) - 10.0) // row_h))
     if len(rows) <= first_capacity:
@@ -301,8 +310,8 @@ def render_document_html(
   .plate {{ display:inline-block; border:2px solid #1a1d22; border-radius:4px; padding:2px 8px;
     font-weight:700; font-size:14px; font-family:"Barlow Condensed",sans-serif; }}
   table.lines {{ width:100%; border-collapse:collapse; }}
-  table.lines th, table.lines td {{ border-bottom:1px solid #ddd; padding:2mm; text-align:left;
-    vertical-align:top; }}
+  table.lines th, table.lines td {{ border-bottom:1px solid #ddd; padding:var(--row-pad,2mm) 2mm;
+    text-align:left; vertical-align:top; }}
   table.lines th {{ font-size:10px; text-transform:uppercase; color:#555;
     font-family:"Barlow Condensed",sans-serif; letter-spacing:.04em; }}
   .num {{ text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }}

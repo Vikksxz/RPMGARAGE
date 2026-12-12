@@ -175,6 +175,17 @@ def _clean_layout(layout: dict[str, Any]) -> dict[str, Any]:
             "color": str(b.get("color") or "#1a1d22")[:9],
             "visible": True if btype in MANDATORY_BLOCKS else b.get("visible") is not False,
         }
+        if btype == "lines":
+            for key, default in (
+                ("col_qty", 18),
+                ("col_price", 28),
+                ("col_total", 28),
+                ("row_pad", 2),
+            ):
+                try:
+                    clean[key] = round(float(b.get(key, default)), 1)
+                except (TypeError, ValueError):
+                    clean[key] = default
         if btype == "logo" and b.get("image"):
             clean["image"] = str(b.get("image"))[:120]
         out["blocks"].append(clean)

@@ -88,6 +88,16 @@
           <div class="field"><label><input id="prop-bold" type="checkbox"> Negrita</label></div>
         </div>
         <div class="field"><label><input id="prop-visible" type="checkbox" checked> Mostrar bloque</label></div>
+        <div id="lines-props" style="display:none;" class="stack">
+          <hr style="border:none;border-top:1px solid var(--line);margin:4px 0;">
+          <div class="muted" style="font-size:12px;">Tabla de conceptos</div>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+            <div class="field"><label for="prop-col-qty">Ancho cant. (mm)</label><input id="prop-col-qty" type="number" step="1" min="8"></div>
+            <div class="field"><label for="prop-col-price">Ancho precio (mm)</label><input id="prop-col-price" type="number" step="1" min="10"></div>
+            <div class="field"><label for="prop-col-total">Ancho total (mm)</label><input id="prop-col-total" type="number" step="1" min="10"></div>
+            <div class="field"><label for="prop-row-pad">Alto fila (mm)</label><input id="prop-row-pad" type="number" step="0.5" min="1"></div>
+          </div>
+        </div>
         <p class="muted" id="prop-note" style="margin:0;"></p>
       </div>
     </div>
