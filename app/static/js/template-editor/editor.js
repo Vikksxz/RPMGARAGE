@@ -128,7 +128,7 @@ function applyProps() {
 }
 
 for (const el of [fields.x, fields.y, fields.w, fields.h, fields.fs, fields.align, fields.color, fields.bold, fields.visible]) {
-  el.addEventListener('change', () => { applyProps(); showMsg('Cambios sin guardar. Pulsa “Vista previa” o “Guardar plantilla”.'); });
+  el.addEventListener('change', () => { applyProps(); const warns = liveWarnings(); if (warns.length) showErr(warns[0]); else showMsg('Cambios sin guardar. Pulsa “Vista previa” o “Guardar plantilla”.'); });
 }
 
 blockSelect.addEventListener('change', () => selectBlock(blockSelect.value));
@@ -146,6 +146,29 @@ function onPointerDown(e) {
   e.preventDefault();
 }
 
+function snap(v) {
+  const on = document.getElementById('snap-grid')?.checked;
+  return on ? Math.round(v / 5) * 5 : Math.round(v * 2) / 2;
+}
+
+function liveWarnings() {
+  const warns = [];
+  for (const b of layout.blocks) {
+    if (b.visible === false) continue;
+    if (b.x < 0 || b.y < 0 || b.x + b.w > 210.5 || b.y + b.h > 297.5) warns.push(`${blockLabel(b)} se sale de la hoja`);
+  }
+  const visible = layout.blocks.filter(b => b.visible !== false);
+  for (let i=0;i<visible.length;i++) {
+    for (let j=i+1;j<visible.length;j++) {
+      const a=visible[i], c=visible[j];
+      if (a.x < c.x + c.w && a.x + a.w > c.x && a.y < c.y + c.h && a.y + a.h > c.y) {
+        warns.push(`Solapan ${blockLabel(a)} y ${blockLabel(c)}`);
+      }
+    }
+  }
+  return warns;
+}
+
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const b = getBlock(drag.id);
@@ -153,14 +176,16 @@ canvas.addEventListener('pointermove', (e) => {
   const dxMm = pxToMm(e.clientX - drag.startX);
   const dyMm = pxToMm(e.clientY - drag.startY);
   if (drag.mode === 'move') {
-    b.x = Math.round((drag.origX + dxMm) * 2) / 2;
-    b.y = Math.round((drag.origY + dyMm) * 2) / 2;
+    b.x = snap(drag.origX + dxMm);
+    b.y = snap(drag.origY + dyMm);
   } else {
-    b.w = Math.max(5, Math.round((drag.origW + dxMm) * 2) / 2);
-    b.h = Math.max(5, Math.round((drag.origH + dyMm) * 2) / 2);
+    b.w = Math.max(5, snap(drag.origW + dxMm));
+    b.h = Math.max(5, snap(drag.origH + dyMm));
   }
   renderCanvas();
   syncProps();
+  const warns = liveWarnings();
+  if (warns.length) showErr(warns[0]); else { err.style.display='none'; }
 });
 
 canvas.addEventListener('pointerup', () => { if (drag) { drag = null; showMsg('Cambios sin guardar. Pulsa “Vista previa” o “Guardar plantilla”.'); } });
@@ -228,6 +253,28 @@ document.getElementById('btn-upload-logo').addEventListener('click', async () =>
 document.getElementById('zoom').addEventListener('change', (e) => {
   canvas.style.transform = `scale(${e.target.value})`;
   canvas.style.marginBottom = ((parseFloat(e.target.value) - 1) * 297) + 'mm';
+});
+
+// keyboard nudge
+document.addEventListener('keydown', (e) => {
+  if (!selectedId) return;
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  if (['input', 'select', 'textarea'].includes(tag)) return;
+  const step = e.shiftKey ? 1 : 0.5;
+  let dx = 0, dy = 0;
+  if (e.key === 'ArrowLeft') dx = -step;
+  else if (e.key === 'ArrowRight') dx = step;
+  else if (e.key === 'ArrowUp') dy = -step;
+  else if (e.key === 'ArrowDown') dy = step;
+  else return;
+  e.preventDefault();
+  const b = getBlock(selectedId);
+  if (!b) return;
+  b.x = Math.round((b.x + dx) * 2) / 2;
+  b.y = Math.round((b.y + dy) * 2) / 2;
+  renderCanvas(); syncProps();
+  const warns = liveWarnings();
+  if (warns.length) showErr(warns[0]); else showMsg('Cambios sin guardar. Pulsa “Vista previa” o “Guardar plantilla”.');
 });
 
 // save / preview
