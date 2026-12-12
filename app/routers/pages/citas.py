@@ -180,12 +180,22 @@ def edit_cita(
 
 @router.post("/citas/{appointment_id}/status")
 def change_status(
+    request: Request,
     appointment_id: int,
     status: str = Form(...),
     day: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    appointment_service.set_appointment_status(db, appointment_id, AppointmentStatus(status))
+    day_dt = None
+    if day:
+        try:
+            day_dt = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=MADRID)
+        except ValueError:
+            day_dt = None
+    try:
+        appointment_service.set_appointment_status(db, appointment_id, AppointmentStatus(status))
+    except Exception as exc:
+        return _render_citas(request, db, day=day_dt, error=str(exc))
     target = f"/?day={day}" if day else "/"
     return RedirectResponse(url=target, status_code=303)
 
