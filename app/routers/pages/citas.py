@@ -71,7 +71,12 @@ def _month_grid(year: int, month: int, selected_day: int, marked_days: set[int])
 
 
 def _render_citas(
-    request: Request, db: Session, day: datetime | None = None, error: str | None = None
+    request: Request,
+    db: Session,
+    day: datetime | None = None,
+    error: str | None = None,
+    form_data: dict | None = None,
+    form_action: str = "/citas",
 ):
     now_local = day.astimezone(MADRID) if day else datetime.now(MADRID)
     appointments = appointment_service.list_appointments(db, day=now_local)
@@ -101,6 +106,8 @@ def _render_citas(
             "statuses": list(AppointmentStatus),
             "status_labels": STATUS_LABELS,
             "error": error,
+            "form_data": form_data,
+            "form_action": form_action,
         },
     )
 
@@ -126,10 +133,14 @@ def create_cita(
     status: str = Form(AppointmentStatus.PENDING.value),
     db: Session = Depends(get_db),
 ):
+    form_data = {
+        "client_id": client_id, "vehicle_id": vehicle_id, "starts_at": starts_at,
+        "description": description, "status": status,
+    }
     try:
         dt = datetime.strptime(starts_at, "%Y-%m-%dT%H:%M").replace(tzinfo=MADRID)
     except ValueError:
-        return _render_citas(request, db, error="Fecha u hora no válida.")
+        return _render_citas(request, db, error="Fecha u hora no válida.", form_data=form_data)
     try:
         appointment_service.create_appointment(
             db,
@@ -142,7 +153,9 @@ def create_cita(
             ),
         )
     except appointment_service.AppointmentValidationError as exc:
-        return _render_citas(request, db, day=dt, error=str(exc))
+        return _render_citas(request, db, day=dt, error=str(exc), form_data=form_data)
+    except Exception as exc:
+        return _render_citas(request, db, day=dt, error=str(exc), form_data=form_data)
     return RedirectResponse(url=f"/?day={dt.strftime('%Y-%m-%d')}", status_code=303)
 
 
@@ -157,10 +170,17 @@ def edit_cita(
     status: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    form_data = {
+        "id": appointment_id, "client_id": client_id, "vehicle_id": vehicle_id,
+        "starts_at": starts_at, "description": description, "status": status,
+    }
+    action = f"/citas/{appointment_id}/edit"
     try:
         dt = datetime.strptime(starts_at, "%Y-%m-%dT%H:%M").replace(tzinfo=MADRID)
     except ValueError:
-        return _render_citas(request, db, error="Fecha u hora no válida.")
+        return _render_citas(
+            request, db, error="Fecha u hora no válida.", form_data=form_data, form_action=action
+        )
     try:
         appointment_service.update_appointment(
             db,
@@ -174,7 +194,13 @@ def edit_cita(
             ),
         )
     except appointment_service.AppointmentValidationError as exc:
-        return _render_citas(request, db, day=dt, error=str(exc))
+        return _render_citas(
+            request, db, day=dt, error=str(exc), form_data=form_data, form_action=action
+        )
+    except Exception as exc:
+        return _render_citas(
+            request, db, day=dt, error=str(exc), form_data=form_data, form_action=action
+        )
     return RedirectResponse(url=f"/?day={dt.strftime('%Y-%m-%d')}", status_code=303)
 
 
