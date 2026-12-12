@@ -10,7 +10,9 @@ def test_client_update_and_archive(db_session) -> None:
         db_session, ClientCreate(full_name="Ana", phone="600")
     )
     updated = client_service.update_client(
-        db_session, client.id, ClientUpdate(full_name="Ana Pérez", phone="611", email=None, notes="")
+        db_session,
+        client.id,
+        ClientUpdate(full_name="Ana Pérez", phone="611", email=None, notes=""),
     )
     assert updated.full_name == "Ana Pérez"
     assert updated.phone == "611"
@@ -30,7 +32,9 @@ def test_vehicle_update_and_archive(db_session) -> None:
     updated = vehicle_service.update_vehicle(
         db_session,
         v.id,
-        VehicleUpdate(plate="1234 abc", make_model="Seat Ibiza", year=2010, color=None, last_km=1000),
+        VehicleUpdate(
+            plate="1234 abc", make_model="Seat Ibiza", year=2010, color=None, last_km=1000
+        ),
     )
     assert updated.plate == "1234ABC"
     assert updated.make_model == "Seat Ibiza"

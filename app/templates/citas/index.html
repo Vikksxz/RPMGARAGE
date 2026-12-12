@@ -143,15 +143,28 @@ const title = document.getElementById('modal-title');
 const submit = document.getElementById('modal-submit');
 function openCreateModal() {
   form.action = '/citas'; title.textContent = 'Añadir cita'; submit.textContent = 'Guardar cita'; form.reset();
-  document.getElementById('starts_at').value = '{{ selected_day }}T09:00'; filterVehicles(); modal.classList.add('open');
+  document.getElementById('client_search').value = '';
+  document.getElementById('starts_at').value = '{{ selected_day }}T09:00'; filterClients(); filterVehicles(); modal.classList.add('open');
 }
 function openEditModal(id, clientId, vehicleId, startsAt, description, status) {
   form.action = '/citas/' + id + '/edit'; title.textContent = 'Editar cita'; submit.textContent = 'Guardar cambios';
+  document.getElementById('client_search').value = ''; filterClients();
   document.getElementById('client_id').value = clientId; filterVehicles();
   document.getElementById('vehicle_id').value = vehicleId; document.getElementById('starts_at').value = startsAt;
   document.getElementById('description').value = description; document.getElementById('status').value = status; modal.classList.add('open');
 }
 function closeModal() { modal.classList.remove('open'); }
+function filterClients() {
+  const q = document.getElementById('client_search').value.toLowerCase().trim();
+  const sel = document.getElementById('client_id');
+  let first = null;
+  for (const opt of sel.options) {
+    const match = !q || (opt.dataset.search || '').includes(q);
+    opt.hidden = !match;
+    if (match && !first) first = opt;
+  }
+  if (sel.selectedOptions[0]?.hidden && first) { sel.value = first.value; filterVehicles(); }
+}
 function filterVehicles() {
   const clientId = document.getElementById('client_id').value;
   const vehicleSelect = document.getElementById('vehicle_id');
