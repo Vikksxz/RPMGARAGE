@@ -12,7 +12,13 @@ from app.db import get_db
 from app.models.quote import QuoteStatus
 from app.schemas.quote import QuoteCreate, QuoteLineIn, QuoteUpdate
 from app.schemas.service_catalog import ServiceCatalogCreate, ServiceCatalogUpdate
-from app.services import client_service, quote_service, service_catalog_service, vehicle_service
+from app.services import (
+    client_service,
+    invoice_service,
+    quote_service,
+    service_catalog_service,
+    vehicle_service,
+)
 from app.utils.money import cents_to_euros, euros_to_cents
 from app.utils.plates import format_plate
 
@@ -302,17 +308,14 @@ def estado_presupuesto(quote_id: int, status: str, db: Session = Depends(get_db)
 
 
 @router.post("/presupuestos/{quote_id}/convertir-factura")
-def convertir_factura(request: Request, quote_id: int, db: Session = Depends(get_db)):
-    quote = quote_service.get_quote(db, quote_id)
-    if quote is None:
-        return RedirectResponse("/presupuestos", status_code=303)
+def convertir_factura(quote_id: int, db: Session = Depends(get_db)):
     try:
-        data = quote_service.build_invoice_draft_data(quote)
+        invoice = invoice_service.create_invoice_from_quote(db, quote_id)
     except Exception as exc:
         return RedirectResponse(f"/presupuestos/{quote_id}?error={exc}", status_code=303)
-    return templates.TemplateResponse(request, "presupuestos/convert.html", {
-        "active_nav": "presupuestos", "q": quote, "draft": data,
-    })
+    return RedirectResponse(
+        f"/facturas/{invoice.id}?msg=Borrador+de+factura+creado", status_code=303
+    )
 
 
 @router.post("/presupuestos/{quote_id}/pdf")
