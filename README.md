@@ -120,7 +120,3 @@ migrations/          # Alembic
 tests/               # pytest
 packaging/           # PyInstaller
 ```
-
-## Licencia
-
-Uso interno de proyecto. Ajustar antes de publicar como open source.
