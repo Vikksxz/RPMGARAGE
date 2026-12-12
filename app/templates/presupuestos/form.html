@@ -50,6 +50,20 @@
 
     <h3 style="margin:16px 0 8px;font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">LÍNEAS</h3>
     <div class="help" id="price-help" style="margin-bottom:8px;">Precio unitario en euros (ej.: 1.234,56). La cantidad se multiplica por el precio unitario.</div>
+    {% if catalog_services %}
+    <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px;">
+      <div class="field" style="min-width:260px;flex:1;">
+        <label for="catalog_pick">Servicio del catálogo</label>
+        <select id="catalog_pick">
+          <option value="">Selecciona un servicio</option>
+          {% for s in catalog_services %}
+          <option value="{{ s.id }}" data-name="{{ s.name }}" data-price="{{ s.default_price_cents|euros_input }}">{{ s.name }} ({{ s.default_price_cents|euros }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="button" class="btn btn-sm" onclick="addCatalogLine()">Añadir desde catálogo</button>
+    </div>
+    {% endif %}
     <div class="table-wrap">
       <table class="table" id="lines-table">
         <thead><tr><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unitario (€)</th><th></th></tr></thead>
@@ -116,6 +130,22 @@ function addLine() {
     <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea ${n}" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
     <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>`;
   tbody.appendChild(tr);
+}
+function addCatalogLine() {
+  const pick = document.getElementById('catalog_pick');
+  if (!pick || !pick.value) return;
+  const opt = pick.options[pick.selectedIndex];
+  const tbody = document.querySelector('#lines-table tbody');
+  const n = tbody.querySelectorAll('tr').length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input name="line_concept" aria-label="Concepto línea ${n}" required></td>
+    <td><input class="num" name="line_quantity" aria-label="Cantidad línea ${n}" type="number" min="1" value="1" required></td>
+    <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea ${n}" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
+    <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>`;
+  tbody.appendChild(tr);
+  tr.querySelector('input[name="line_concept"]').value = opt.dataset.name || '';
+  tr.querySelector('input[name="line_unit_price_euros"]').value = opt.dataset.price || '0,00';
+  pick.value = '';
 }
 function filterVehicles() {
   const clientId = document.getElementById('client_id').value;

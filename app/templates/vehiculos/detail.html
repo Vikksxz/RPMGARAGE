@@ -7,7 +7,10 @@
   <span class="muted" style="margin-left:8px;">{{ vehicle.client.full_name if vehicle.client else '' }}</span>
 </p>
 {% endblock %}
-{% block page_actions %}<a class="btn" href="/clientes/{{ vehicle.client_id }}">Volver a ficha</a>{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-primary" href="/presupuestos/nuevo?client_id={{ vehicle.client_id }}&vehicle_id={{ vehicle.id }}">Nuevo presupuesto</a>
+  <a class="btn" href="/clientes/{{ vehicle.client_id }}">Volver a ficha</a>
+{% endblock %}
 {% block content %}
 <div class="stack">
   <div class="panel" style="padding:16px;">

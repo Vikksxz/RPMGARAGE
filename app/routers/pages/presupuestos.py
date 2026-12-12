@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models.quote import QuoteStatus
 from app.schemas.quote import QuoteCreate, QuoteLineIn, QuoteUpdate
-from app.services import client_service, quote_service, vehicle_service
+from app.schemas.service_catalog import ServiceCatalogCreate, ServiceCatalogUpdate
+from app.services import client_service, quote_service, service_catalog_service, vehicle_service
 from app.utils.money import cents_to_euros, euros_to_cents
 from app.utils.plates import format_plate
 
@@ -84,16 +85,66 @@ def presupuestos_page(request: Request, db: Session = Depends(get_db)):
     })
 
 
+@router.get("/presupuestos/catalogo", response_class=HTMLResponse)
+def catalogo_page(request: Request, db: Session = Depends(get_db)):
+    return templates.TemplateResponse(request, "presupuestos/catalogo.html", {
+        "active_nav": "presupuestos",
+        "services": service_catalog_service.list_services(db),
+        "msg": request.query_params.get("msg"),
+        "error": request.query_params.get("error"),
+    })
+
+
+@router.post("/presupuestos/catalogo/nuevo")
+async def catalogo_nuevo(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    try:
+        data = ServiceCatalogCreate(
+            name=str(form.get("name") or ""),
+            default_price_cents=euros_to_cents(str(form.get("default_price_euros") or "0")),
+            active=True,
+        )
+        service_catalog_service.create_service(db, data)
+        return RedirectResponse("/presupuestos/catalogo?msg=Servicio+guardado", status_code=303)
+    except Exception as exc:
+        return RedirectResponse(f"/presupuestos/catalogo?error={exc}", status_code=303)
+
+
+@router.post("/presupuestos/catalogo/{service_id}/toggle")
+def catalogo_toggle(service_id: int, db: Session = Depends(get_db)):
+    item = service_catalog_service.get_service(db, service_id)
+    if item is None:
+        return RedirectResponse(
+            "/presupuestos/catalogo?error=Servicio+no+encontrado", status_code=303
+        )
+    service_catalog_service.update_service(
+        db,
+        service_id,
+        ServiceCatalogUpdate(
+            name=item.name,
+            default_price_cents=item.default_price_cents,
+            active=not item.active,
+        ),
+    )
+    return RedirectResponse("/presupuestos/catalogo?msg=Servicio+actualizado", status_code=303)
+
+
 @router.get("/presupuestos/nuevo", response_class=HTMLResponse)
 def nuevo_presupuesto_page(request: Request, db: Session = Depends(get_db)):
+    form_data = None
+    client_id = request.query_params.get("client_id")
+    vehicle_id = request.query_params.get("vehicle_id")
+    if client_id or vehicle_id:
+        form_data = {"client_id": client_id or "", "vehicle_id": vehicle_id or ""}
     return templates.TemplateResponse(request, "presupuestos/form.html", {
         "active_nav": "presupuestos",
         "quote": None,
         "clients": client_service.list_clients(db),
         "vehicles": vehicle_service.list_vehicles(db),
+        "catalog_services": service_catalog_service.list_services(db, active_only=True),
         "today": date.today().isoformat(),
         "error": None,
-        "form_data": None,
+        "form_data": form_data,
     })
 
 
@@ -136,6 +187,7 @@ async def crear_presupuesto(request: Request, db: Session = Depends(get_db)):
                 "quote": None,
                 "clients": client_service.list_clients(db),
                 "vehicles": vehicle_service.list_vehicles(db),
+                "catalog_services": service_catalog_service.list_services(db, active_only=True),
                 "today": date.today().isoformat(),
                 "error": str(exc),
                 "form_data": form_data,
@@ -166,9 +218,13 @@ def editar_presupuesto_page(request: Request, quote_id: int, db: Session = Depen
     if quote is None:
         return RedirectResponse("/presupuestos", status_code=303)
     return templates.TemplateResponse(request, "presupuestos/form.html", {
-        "active_nav": "presupuestos", "quote": quote,
-        "clients": client_service.list_clients(db), "vehicles": vehicle_service.list_vehicles(db),
-        "today": date.today().isoformat(), "error": request.query_params.get("error"),
+        "active_nav": "presupuestos",
+        "quote": quote,
+        "clients": client_service.list_clients(db),
+        "vehicles": vehicle_service.list_vehicles(db),
+        "catalog_services": service_catalog_service.list_services(db, active_only=True),
+        "today": date.today().isoformat(),
+        "error": request.query_params.get("error"),
         "form_data": None,
     })
 
@@ -213,6 +269,7 @@ async def editar_presupuesto(request: Request, quote_id: int, db: Session = Depe
                 "quote": quote,
                 "clients": client_service.list_clients(db),
                 "vehicles": vehicle_service.list_vehicles(db),
+                "catalog_services": service_catalog_service.list_services(db, active_only=True),
                 "today": date.today().isoformat(),
                 "error": str(exc),
                 "form_data": form_data,

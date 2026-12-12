@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Catálogo de servicios - RPMGARAGE{% endblock %}
+{% block page_title %}Catálogo de servicios{% endblock %}
+{% block page_subtitle %}<p>Servicios reutilizables para líneas de presupuesto.</p>{% endblock %}
+{% block page_actions %}<a class="btn" href="/presupuestos">Volver a presupuestos</a>{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">NUEVO SERVICIO</strong>
+    <form method="post" action="/presupuestos/catalogo/nuevo" style="margin-top:12px;display:grid;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end;">
+      <div class="field"><label for="name">Nombre</label><input id="name" name="name" required maxlength="200"></div>
+      <div class="field"><label for="default_price_euros">Precio (€)</label><input id="default_price_euros" name="default_price_euros" inputmode="decimal" value="0,00"></div>
+      <button class="btn btn-primary" type="submit">Guardar servicio</button>
+    </form>
+  </div>
+  <div class="panel">
+    {% if services %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Servicio</th><th class="num">Precio por defecto</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          {% for s in services %}
+          <tr>
+            <td>{{ s.name }}</td>
+            <td class="num">{{ s.default_price_cents|euros }}</td>
+            <td><span class="badge {{ 'badge-issued' if s.active else 'badge-rejected' }}">{{ 'Activo' if s.active else 'Inactivo' }}</span></td>
+            <td>
+              <form method="post" action="/presupuestos/catalogo/{{ s.id }}/toggle">
+                <button class="btn btn-sm" type="submit">{{ 'Desactivar' if s.active else 'Activar' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">No hay servicios en el catálogo.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

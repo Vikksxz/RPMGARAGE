@@ -2,7 +2,10 @@
 {% block title %}Presupuestos - RPMGARAGE{% endblock %}
 {% block page_title %}Presupuestos{% endblock %}
 {% block page_subtitle %}<p>Presupuestos descargables y conversión a factura</p>{% endblock %}
-{% block page_actions %}<a class="btn btn-primary" href="/presupuestos/nuevo">Nuevo presupuesto</a>{% endblock %}
+{% block page_actions %}
+  <a class="btn" href="/presupuestos/catalogo">Catálogo de servicios</a>
+  <a class="btn btn-primary" href="/presupuestos/nuevo">Nuevo presupuesto</a>
+{% endblock %}
 {% block content %}
 <div class="stack">
   {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
