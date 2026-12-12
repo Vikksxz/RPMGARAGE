@@ -30,14 +30,30 @@ def _embedded_fonts_css() -> str:
     return css
 
 
-def load_layout() -> dict[str, Any]:
+def layout_path() -> Path:
     settings = get_settings()
-    candidate = Path(settings.data_dir) / "templates" / "document_layout.json"
+    settings.ensure_data_dirs()
+    return Path(settings.data_dir) / "templates" / "document_layout.json"
+
+
+def load_layout() -> dict[str, Any]:
+    candidate = layout_path()
     path = candidate if candidate.is_file() else DEFAULT_LAYOUT_PATH
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _background(layout: dict[str, Any]) -> tuple[str, str]:
+def save_layout(layout: dict[str, Any]) -> Path:
+    path = layout_path()
+    previous = path.with_name("document_layout.previous.json")
+    if path.is_file():
+        previous.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    path.write_text(json.dumps(layout, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
+def _background(layout: dict[str, Any], *, show_background: bool) -> tuple[str, str]:
+    if not show_background:
+        return "", ""
     bg = layout.get("background") or {}
     image = bg.get("image")
     if not image:
@@ -66,9 +82,12 @@ def _block_style(block: dict[str, Any]) -> str:
     h = float(block.get("h", 20))
     fs = float(block.get("font_size", 11))
     align = block.get("align", "left")
+    color = str(block.get("color") or "#1a1d22")
+    weight = "700" if block.get("bold") else "400"
+    color = "".join(ch for ch in color if ch in "#0123456789abcdefABCDEF") or "#1a1d22"
     return (
         f"position:absolute;left:{x}mm;top:{y}mm;width:{w}mm;min-height:{h}mm;"
-        f"font-size:{fs}px;text-align:{align};"
+        f"font-size:{fs}px;text-align:{align};color:{color};font-weight:{weight};"
     )
 
 
@@ -86,7 +105,7 @@ def _render_issuer(block: dict[str, Any], doc: dict[str, Any]) -> str:
         lines.append(f'<div class="muted">{_esc(address)}</div>')
     if contact:
         lines.append(f'<div class="muted">{_esc(contact)}</div>')
-    return f'<div class="block" style="{_block_style(block)}">{"".join(lines)}</div>' 
+    return f'<div class="block" style="{_block_style(block)}">{"".join(lines)}</div>'
 
 
 def _render_doc_meta(block: dict[str, Any], doc: dict[str, Any]) -> str:
@@ -178,6 +197,25 @@ def _render_footer(block: dict[str, Any], doc: dict[str, Any]) -> str:
     )
 
 
+def _render_logo(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    settings = get_settings()
+    logo = str(block.get("image") or (load_layout().get("logo") or {}).get("image") or "").strip()
+    if not logo:
+        return ""
+    img_path = (Path(settings.data_dir) / "templates" / logo).resolve()
+    allowed = (Path(settings.data_dir) / "templates").resolve()
+    if not str(img_path).startswith(str(allowed)) or not img_path.is_file():
+        return ""
+    b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+    suffix = img_path.suffix.lower().lstrip(".") or "png"
+    mime = "svg+xml" if suffix == "svg" else ("jpeg" if suffix in {"jpg", "jpeg"} else suffix)
+    return (
+        f'<div class="block" style="{_block_style(block)}">'
+        f'<img src="data:image/{mime};base64,{b64}" alt="Logo" '
+        'style="max-width:100%;max-height:100%;object-fit:contain;"></div>'
+    )
+
+
 _RENDERERS = {
     "issuer": _render_issuer,
     "header": _render_issuer,
@@ -188,6 +226,7 @@ _RENDERERS = {
     "totals": _render_totals,
     "notes": _render_notes,
     "footer": _render_footer,
+    "logo": _render_logo,
 }
 
 
@@ -195,9 +234,11 @@ def render_document_html(
     doc: dict[str, Any], layout: dict[str, Any] | None = None, *, show_background: bool = False
 ) -> str:
     layout = layout or load_layout()
-    bg_css, bg_tag = _background(layout) if show_background else ("", "")
+    bg_css, bg_tag = _background(layout, show_background=show_background)
     body = []
     for block in layout.get("blocks", []):
+        if block.get("visible") is False:
+            continue
         renderer = _RENDERERS.get(str(block.get("type")))
         if renderer:
             body.append(renderer(block, doc))

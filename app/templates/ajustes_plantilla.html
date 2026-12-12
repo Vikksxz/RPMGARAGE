@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Plantilla - RPMGARAGE{% endblock %}
+{% block page_title %}Plantilla de documentos{% endblock %}
+{% block page_subtitle %}<p>Coloca los bloques sobre una hoja A4. La vista previa usa el mismo renderizador que el PDF.</p>{% endblock %}
+{% block page_actions %}
+  <a class="btn" href="/ajustes">Volver a ajustes</a>
+  <form method="post" action="/ajustes/plantilla/restaurar" style="display:inline;" onsubmit="return confirm('¿Restaurar la versión anterior de la plantilla?');">
+    <button class="btn" type="submit">Restaurar versión anterior</button>
+  </form>
+  <button class="btn" type="button" id="btn-preview">Vista previa</button>
+  <button class="btn btn-primary" type="button" id="btn-save">Guardar plantilla</button>
+{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+  <div id="tpl-msg" class="alert ok" role="status" style="display:none;"></div>
+  <div id="tpl-err" class="alert error" role="alert" style="display:none;"></div>
+
+  <div class="panel" style="padding:12px 16px; display:flex; gap:16px; align-items:end; flex-wrap:wrap;">
+    <div class="field" style="min-width:220px;">
+      <label for="guide-file">Imagen de guía (JPG, PNG o WebP)</label>
+      <input id="guide-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+    </div>
+    <div><button class="btn" type="button" id="btn-upload-guide">Subir imagen</button></div>
+    <div class="field" style="min-width:180px;">
+      <label for="guide-opacity">Opacidad guía: <span id="guide-opacity-val">35%</span></label>
+      <input id="guide-opacity" type="range" min="0" max="100" value="35">
+    </div>
+    <div class="field" style="min-width:140px;">
+      <label for="zoom">Zoom</label>
+      <select id="zoom">
+        <option value="0.6">60%</option>
+        <option value="0.75">75%</option>
+        <option value="0.9" selected>90%</option>
+        <option value="1">100%</option>
+      </select>
+    </div>
+    <div class="field" style="min-width:180px;">
+      <label for="preview-kind">Vista previa</label>
+      <select id="preview-kind">
+        <option value="invoice">Factura (con IVA)</option>
+        <option value="invoice_many">Factura (muchas líneas)</option>
+        <option value="no_vat">Factura (sin IVA)</option>
+        <option value="quote">Presupuesto</option>
+        <option value="quote_many">Presupuesto (muchas líneas)</option>
+      </select>
+    </div>
+    <p class="muted" style="margin:0;">La imagen de guía no se imprime.</p>
+  </div>
+
+  <div class="tpl-editor">
+    <div class="tpl-canvas-wrap">
+      <div id="tpl-canvas" class="tpl-canvas">
+        <img id="tpl-guide" class="tpl-guide" alt="" style="display:none;">
+      </div>
+    </div>
+
+    <div class="panel tpl-props">
+      <div style="padding:14px 16px; border-bottom:1px solid var(--line);">
+        <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">PROPIEDADES</strong>
+      </div>
+      <div style="padding:14px 16px;" class="stack">
+        <div class="field">
+          <label for="prop-block">Bloque</label>
+          <select id="prop-block"></select>
+        </div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="field"><label for="prop-x">X (mm)</label><input id="prop-x" type="number" step="0.5"></div>
+          <div class="field"><label for="prop-y">Y (mm)</label><input id="prop-y" type="number" step="0.5"></div>
+          <div class="field"><label for="prop-w">Ancho (mm)</label><input id="prop-w" type="number" step="0.5" min="5"></div>
+          <div class="field"><label for="prop-h">Alto (mm)</label><input id="prop-h" type="number" step="0.5" min="5"></div>
+        </div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="field"><label for="prop-fs">Tamaño letra</label><input id="prop-fs" type="number" step="0.5" min="6"></div>
+          <div class="field"><label for="prop-align">Alineación</label>
+            <select id="prop-align"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select>
+          </div>
+        </div>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr; align-items:end;">
+          <div class="field"><label for="prop-color">Color</label><input id="prop-color" type="color" value="#1a1d22" style="height:42px;padding:4px;"></div>
+          <div class="field"><label><input id="prop-bold" type="checkbox"> Negrita</label></div>
+        </div>
+        <div class="field"><label><input id="prop-visible" type="checkbox" checked> Mostrar bloque</label></div>
+        <p class="muted" id="prop-note" style="margin:0;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:16px;">
+    <strong style="font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">PREVISUALIZACIÓN</strong>
+    <p class="muted" style="margin:6px 0 12px;">Muestra el HTML real del documento (mismo renderizador que el PDF). La guía solo aparece aquí.</p>
+    <iframe id="preview-frame" title="Vista previa del documento" style="width:100%; max-width:820px; height:700px; border:1px solid var(--line); background:#fff; border-radius:6px;"></iframe>
+  </div>
+</div>
+
+<style>
+.tpl-editor { display:grid; grid-template-columns: minmax(0, 1fr) 280px; gap:16px; align-items:start; }
+.tpl-canvas-wrap { overflow:auto; padding:8px; background:#0f1115; border:1px solid var(--line); border-radius:8px; }
+.tpl-canvas { position:relative; width:210mm; height:297mm; background:#fff; box-shadow:0 8px 28px rgba(0,0,0,.35); transform-origin: top left; margin:0 auto; }
+.tpl-guide { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; z-index:1; }
+.tpl-block { position:absolute; border:1px solid #d28a57; background:rgba(232,100,10,.08); color:#1a1d22; padding:4px 6px; font-size:10px; cursor:move; user-select:none; z-index:2; overflow:hidden; }
+.tpl-block .tpl-block-label { font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:11px; letter-spacing:.03em; color:#8a3c06; }
+.tpl-block.selected { border:2px solid var(--accent); background:rgba(232,100,10,.14); box-shadow:0 0 0 2px rgba(232,100,10,.18); z-index:3; }
+.tpl-block.mandatory .tpl-block-label::after { content:' · obligatorio'; font-weight:500; color:#666; }
+.tpl-handle { position:absolute; right:-1px; bottom:-1px; width:14px; height:14px; background:var(--accent); cursor:nwse-resize; border-radius:2px 0 0 0; }
+.tpl-props { position:sticky; top:16px; }
+@media (max-width: 1200px) { .tpl-editor { grid-template-columns: 1fr; } .tpl-props { position:static; } }
+</style>
+
+<script>
+window.__TPL_LAYOUT__ = {{ layout_json | safe }};
+</script>
+<script type="module" src="/static/js/template-editor/editor.js"></script>
+{% endblock %}
