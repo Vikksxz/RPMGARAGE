@@ -208,8 +208,22 @@ def _clean_layout(layout: dict[str, Any]) -> dict[str, Any]:
                     clean[key] = round(float(b.get(key, default)), 1)
                 except (TypeError, ValueError):
                     clean[key] = default
-        if btype == "logo" and b.get("image"):
-            clean["image"] = str(b.get("image"))[:120]
+        if btype == "logo":
+            img = b.get("image")
+            if not img:
+                # preserve existing logo image if client didn't send it
+                try:
+                    existing = load_layout()
+                    for eb in existing.get("blocks", []):
+                        if eb.get("type") == "logo" and eb.get("image"):
+                            img = eb.get("image")
+                            break
+                    if not img:
+                        img = (existing.get("logo") or {}).get("image")
+                except Exception:
+                    img = None
+            if img:
+                clean["image"] = str(img)[:120]
         out["blocks"].append(clean)
     return out
 
