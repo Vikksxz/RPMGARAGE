@@ -261,6 +261,7 @@ document.getElementById('btn-upload-guide').addEventListener('click', async () =
   layout.background = layout.background || {};
   layout.background.image = data.image;
   refreshGuide();
+  loadPreview();
   showMsg('Imagen de guía subida.');
 });
 
@@ -280,7 +281,7 @@ document.getElementById('btn-upload-logo').addEventListener('click', async () =>
   layout.logo = fresh.logo;
   layout.background = fresh.background || layout.background;
   if (!selectedId || !getBlock(selectedId)) selectedId = (layout.blocks[0] || {}).id;
-  renderSelect(); renderCanvas(); syncProps(); refreshGuide();
+  renderSelect(); renderCanvas(); syncProps(); refreshGuide(); loadPreview();
   showMsg('Logo subido. Guarda la plantilla si ajustas su posición.');
 });
 
