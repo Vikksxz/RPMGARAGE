@@ -339,10 +339,19 @@ def plantilla_guia():
     image = (layout.get("background") or {}).get("image")
     if not image:
         return Response(status_code=404)
+    import os
     settings = get_settings()
-    img_path = (Path(settings.data_dir) / "templates" / str(image)).resolve()
-    allowed = (Path(settings.data_dir) / "templates").resolve()
-    if not str(img_path).startswith(str(allowed)) or not img_path.is_file():
+    base = Path(settings.data_dir) / "templates"
+    name = str(image)
+    if not name or "/" in name or "\\" in name or ".." in name:
+        return Response(status_code=404)
+    candidate = base / name
+    norm = os.path.normcase(os.path.normpath(str(candidate)))
+    norm_base = os.path.normcase(os.path.normpath(str(base)))
+    if not norm.startswith(norm_base + os.sep):
+        return Response(status_code=404)
+    img_path = candidate if candidate.is_file() else candidate.resolve()
+    if not img_path.is_file():
         return Response(status_code=404)
     suffix = img_path.suffix.lower()
     mime = "image/jpeg" if suffix in {".jpg", ".jpeg"} else f"image/{suffix.lstrip('.')}"

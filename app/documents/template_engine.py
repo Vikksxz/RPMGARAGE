@@ -51,6 +51,25 @@ def save_layout(layout: dict[str, Any]) -> Path:
     return path
 
 
+def _safe_template_path(name: str) -> Path | None:
+    import os
+
+    name = str(name).strip()
+    if not name or "/" in name or "\\" in name or ".." in name:
+        return None
+    settings = get_settings()
+    base = Path(settings.data_dir) / "templates"
+    candidate = base / name
+    norm = os.path.normcase(os.path.normpath(str(candidate)))
+    norm_base = os.path.normcase(os.path.normpath(str(base)))
+    if not norm.startswith(norm_base + os.sep):
+        return None
+    if candidate.is_file():
+        return candidate
+    resolved = candidate.resolve()
+    return resolved if resolved.is_file() else None
+
+
 def _background(layout: dict[str, Any], *, show_background: bool) -> tuple[str, str]:
     if not show_background:
         return "", ""
@@ -58,10 +77,8 @@ def _background(layout: dict[str, Any], *, show_background: bool) -> tuple[str, 
     image = bg.get("image")
     if not image:
         return "", ""
-    settings = get_settings()
-    img_path = (Path(settings.data_dir) / "templates" / str(image)).resolve()
-    allowed = (Path(settings.data_dir) / "templates").resolve()
-    if not str(img_path).startswith(str(allowed)) or not img_path.is_file():
+    img_path = _safe_template_path(str(image))
+    if not img_path:
         return "", ""
     b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
     suffix = img_path.suffix.lower().lstrip(".") or "png"
@@ -227,13 +244,11 @@ def _render_footer(block: dict[str, Any], doc: dict[str, Any]) -> str:
 
 
 def _render_logo(block: dict[str, Any], doc: dict[str, Any]) -> str:
-    settings = get_settings()
     logo = str(block.get("image") or (load_layout().get("logo") or {}).get("image") or "").strip()
     if not logo:
         return ""
-    img_path = (Path(settings.data_dir) / "templates" / logo).resolve()
-    allowed = (Path(settings.data_dir) / "templates").resolve()
-    if not str(img_path).startswith(str(allowed)) or not img_path.is_file():
+    img_path = _safe_template_path(logo)
+    if not img_path:
         return ""
     b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
     suffix = img_path.suffix.lower().lstrip(".") or "png"
