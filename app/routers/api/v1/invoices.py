@@ -64,6 +64,14 @@ def create_invoice_from_quote(quote_id: int, db: Session = Depends(get_db)):
         raise _to_http(exc) from exc
 
 
+@router.post("/invoices/{invoice_id}/rectify", response_model=InvoiceRead)
+def create_rectifying_invoice(invoice_id: int, db: Session = Depends(get_db)):
+    try:
+        return invoice_service.create_rectifying_invoice(db, invoice_id)
+    except invoice_service.InvoiceValidationError as exc:
+        raise _to_http(exc) from exc
+
+
 @router.post("/invoices/{invoice_id}/pdf", response_model=InvoiceRead)
 async def generate_invoice_pdf(invoice_id: int, db: Session = Depends(get_db)):
     try:

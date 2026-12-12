@@ -144,3 +144,23 @@ def test_quote_to_invoice_conversion(db_session, monkeypatch, tmp_path: Path) ->
     assert refreshed is not None
     assert refreshed.status == QuoteStatus.INVOICED.value
     assert refreshed.invoice_id == inv.id
+
+
+def test_rectifying_invoice(db_session, monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("RPMGARAGE_DATA_DIR", str(tmp_path / "data"))
+    client, vehicle = _seed(db_session)
+    inv = invoice_service.create_invoice(db_session, _invoice_data(client.id, vehicle.id))
+    import asyncio
+
+    issued = asyncio.run(invoice_service.issue_invoice(db_session, inv.id))
+    rect = invoice_service.create_rectifying_invoice(db_session, issued.id)
+    assert rect.status == "draft"
+    assert rect.rectifies_invoice_id == issued.id
+    assert rect.total_cents == issued.total_cents
+    assert len(rect.lines) == 1
+    assert "Rectifica" in rect.notes
+
+    # rectificativa can be issued and gets next number
+    issued_rect = asyncio.run(invoice_service.issue_invoice(db_session, rect.id))
+    assert issued_rect.number.endswith("-002")
+    assert issued_rect.rectifies_invoice_id == issued.id

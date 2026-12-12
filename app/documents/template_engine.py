@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+import base64
+import html
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from app.config import get_settings
+
+DEFAULT_LAYOUT_PATH = Path(__file__).with_name("default_layout.json")
+
+
+def _esc(value: str | None) -> str:
+    return html.escape(value or "", quote=True)
+
+
+@lru_cache(maxsize=1)
+def _embedded_fonts_css() -> str:
+    fonts_dir = Path(__file__).resolve().parents[1] / "static" / "fonts"
+    css_path = fonts_dir / "fonts.css"
+    if not css_path.is_file():
+        return ""
+    css = css_path.read_text(encoding="utf-8")
+    for p in fonts_dir.glob("*.woff2"):
+        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+        css = css.replace(f"/static/fonts/{p.name}", f"data:font/woff2;base64,{b64}")
+    return css
+
+
+def load_layout() -> dict[str, Any]:
+    settings = get_settings()
+    candidate = Path(settings.data_dir) / "templates" / "document_layout.json"
+    path = candidate if candidate.is_file() else DEFAULT_LAYOUT_PATH
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _background(layout: dict[str, Any]) -> tuple[str, str]:
+    bg = layout.get("background") or {}
+    image = bg.get("image")
+    if not image:
+        return "", ""
+    settings = get_settings()
+    img_path = (Path(settings.data_dir) / "templates" / str(image)).resolve()
+    allowed = (Path(settings.data_dir) / "templates").resolve()
+    if not str(img_path).startswith(str(allowed)) or not img_path.is_file():
+        return "", ""
+    b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+    suffix = img_path.suffix.lower().lstrip(".") or "png"
+    mime = "jpeg" if suffix in {"jpg", "jpeg"} else suffix
+    opacity = float(bg.get("opacity", 0.35))
+    css = (
+        ".bg-guide{position:absolute;inset:0;width:210mm;height:297mm;object-fit:fill;"
+        f"opacity:{opacity};z-index:0;pointer-events:none;" + "}"
+    )
+    tag = f'<img class="bg-guide" src="data:image/{mime};base64,{b64}" alt="">'
+    return css, tag
+
+
+def _block_style(block: dict[str, Any]) -> str:
+    x = float(block.get("x", 15))
+    y = float(block.get("y", 15))
+    w = float(block.get("w", 180))
+    h = float(block.get("h", 20))
+    fs = float(block.get("font_size", 11))
+    align = block.get("align", "left")
+    return (
+        f"position:absolute;left:{x}mm;top:{y}mm;width:{w}mm;min-height:{h}mm;"
+        f"font-size:{fs}px;text-align:{align};"
+    )
+
+
+def _render_issuer(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    return (
+        f'<div class="block" style="{_block_style(block)}">'
+        f'<div class="issuer-name">{_esc(doc.get("issuer_name") or "RPMGARAGE")}</div>'
+        f'<div class="muted">{_esc(doc.get("issuer_subtitle") or doc.get("doc_title", ""))}</div>'
+        "</div>"
+    )
+
+
+def _render_doc_meta(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    extra = ""
+    if doc.get("valid_until"):
+        extra += f'<div class="muted">Válido hasta: {_esc(doc["valid_until"])}</div>'
+    if doc.get("rectifies"):
+        extra += f'<div class="muted">Rectifica: {_esc(doc["rectifies"])}</div>'
+    return (
+        f'<div class="block" style="{_block_style(block)}">'
+        f'<div class="doc-number">{_esc(doc.get("number", ""))}</div>'
+        f'<div class="muted">Fecha: {_esc(doc.get("date", "—"))}</div>'
+        f"{extra}</div>"
+    )
+
+
+def _render_client(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    return (
+        f'<div class="block box" style="{_block_style(block)}">'
+        f'<div class="label">Cliente</div>'
+        f'<div>{_esc(doc.get("client_name", ""))}</div>'
+        f'<div class="muted">{_esc(doc.get("client_phone", ""))}</div>'
+        "</div>"
+    )
+
+
+def _render_vehicle(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    return (
+        f'<div class="block box" style="{_block_style(block)}">'
+        f'<div class="label">Vehículo</div>'
+        f'<div><span class="plate">{_esc(doc.get("vehicle_plate", ""))}</span></div>'
+        f'<div>{_esc(doc.get("vehicle_model", ""))}</div>'
+        "</div>"
+    )
+
+
+def _render_lines(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    rows = []
+    for line in doc.get("lines", []):
+        rows.append(
+            "<tr>"
+            f"<td>{_esc(line.get('concept'))}</td>"
+            f'<td class="num">{line.get("quantity", "")}</td>'
+            f'<td class="num">{_esc(line.get("unit_price"))}</td>'
+            f'<td class="num">{_esc(line.get("total"))}</td>'
+            "</tr>"
+        )
+    rows_html = "".join(rows) or '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>'
+    return (
+        f'<div class="block" style="{_block_style(block)}">'
+        '<table class="lines"><thead><tr>'
+        '<th>Concepto</th><th class="num">Cant.</th>'
+        '<th class="num">Precio unit.</th><th class="num">Total</th>'
+        f"</tr></thead><tbody>{rows_html}</tbody></table></div>"
+    )
+
+
+def _render_totals(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    reason = ""
+    if doc.get("vat_reason"):
+        reason = (
+            f'<div class="reason"><span class="label">Motivo exención IVA</span>'
+            f'<div>{_esc(doc["vat_reason"])}</div></div>'
+        )
+    return (
+        f'<div class="block" style="{_block_style(block)}">'
+        '<table class="totals">'
+        f'<tr><td>Base imponible</td><td class="num">{_esc(doc.get("subtotal", ""))}</td></tr>'
+        f'<tr><td>IVA ({_esc(doc.get("vat_label", ""))})</td>'
+        f'<td class="num">{_esc(doc.get("vat", ""))}</td></tr>'
+        f'<tr class="grand"><td>Total</td><td class="num">{_esc(doc.get("total", ""))}</td></tr>'
+        f"</table>{reason}</div>"
+    )
+
+
+def _render_notes(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    notes = _esc(doc.get("notes") or "") or "&nbsp;"
+    return (
+        f'<div class="block" style="{_block_style(block)}">'
+        f'<div class="label">Notas</div><div class="notes">{notes}</div></div>'
+    )
+
+
+def _render_footer(block: dict[str, Any], doc: dict[str, Any]) -> str:
+    return (
+        f'<div class="block footer" style="{_block_style(block)}">'
+        f'<div>RPMGARAGE · {_esc(doc.get("number", ""))}</div>'
+        f'<div>{_esc(doc.get("vehicle_plate", ""))}</div></div>'
+    )
+
+
+_RENDERERS = {
+    "issuer": _render_issuer,
+    "header": _render_issuer,
+    "doc_meta": _render_doc_meta,
+    "client": _render_client,
+    "vehicle": _render_vehicle,
+    "lines": _render_lines,
+    "totals": _render_totals,
+    "notes": _render_notes,
+    "footer": _render_footer,
+}
+
+
+def render_document_html(
+    doc: dict[str, Any], layout: dict[str, Any] | None = None, *, show_background: bool = False
+) -> str:
+    layout = layout or load_layout()
+    bg_css, bg_tag = _background(layout) if show_background else ("", "")
+    body = []
+    for block in layout.get("blocks", []):
+        renderer = _RENDERERS.get(str(block.get("type")))
+        if renderer:
+            body.append(renderer(block, doc))
+    fonts_css = _embedded_fonts_css()
+    return f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+{fonts_css}
+  @page {{ size: A4; margin: 0; }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin:0; font-family: Inter, Arial, sans-serif; color:#1a1d22; font-size:12px; }}
+  .page {{ position:relative; width:210mm; height:297mm; overflow:hidden; }}
+  .block {{ z-index:1; }}
+  {bg_css}
+  .issuer-name {{ font-family:"Barlow Condensed",sans-serif; font-size:24px; font-weight:700;
+    letter-spacing:.03em; }}
+  .doc-number {{ font-family:"Barlow Condensed",sans-serif; font-size:16px; font-weight:700; }}
+  .muted {{ color:#666; }}
+  .label {{ font-size:10px; color:#666; text-transform:uppercase; margin-bottom:1mm;
+    font-family:"Barlow Condensed",sans-serif; font-weight:600; letter-spacing:.04em; }}
+  .box {{ border:1px solid #ddd; border-radius:4px; padding:3mm;
+    background:rgba(255,255,255,0.85); }}
+  .plate {{ display:inline-block; border:2px solid #1a1d22; border-radius:4px; padding:2px 8px;
+    font-weight:700; font-size:14px; font-family:"Barlow Condensed",sans-serif; }}
+  table.lines {{ width:100%; border-collapse:collapse; }}
+  table.lines th, table.lines td {{ border-bottom:1px solid #ddd; padding:2mm; text-align:left;
+    vertical-align:top; }}
+  table.lines th {{ font-size:10px; text-transform:uppercase; color:#555;
+    font-family:"Barlow Condensed",sans-serif; letter-spacing:.04em; }}
+  .num {{ text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }}
+  table.totals {{ width:100%; border-collapse:collapse; }}
+  table.totals td {{ border:none; padding:1mm 0; }}
+  table.totals .grand td {{ border-top:2px solid #1a1d22; padding-top:2mm; font-size:14px;
+    font-weight:700; }}
+  .notes {{ white-space:pre-wrap; min-height:8mm; border:1px solid #eee; padding:2mm;
+    border-radius:4px; background:rgba(255,255,255,0.85); }}
+  .reason {{ margin-top:2mm; border:1px solid #f0d9c8; background:#fff8f3; padding:2mm;
+    border-radius:4px; font-size:10px; }}
+  .footer {{ display:flex; justify-content:space-between; border-top:1px solid #ddd;
+    padding-top:2mm; font-size:10px; color:#666; }}
+</style></head>
+<body><div class="page">{bg_tag}{''.join(body)}</div></body></html>"""

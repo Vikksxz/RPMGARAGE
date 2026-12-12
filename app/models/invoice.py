@@ -44,6 +44,7 @@ class Invoice(Base):
     client = relationship("Client")
     vehicle = relationship("Vehicle")
     quote = relationship("Quote")
+    rectifies_invoice = relationship("Invoice", remote_side="Invoice.id")
     lines = relationship(
         "InvoiceLine",
         back_populates="invoice",

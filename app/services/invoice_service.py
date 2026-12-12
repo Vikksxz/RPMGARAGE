@@ -80,6 +80,7 @@ def get_invoice(db: Session, invoice_id: int) -> Invoice | None:
             selectinload(Invoice.lines),
             selectinload(Invoice.client),
             selectinload(Invoice.vehicle),
+            selectinload(Invoice.rectifies_invoice),
         )
         .where(Invoice.id == invoice_id)
     )
@@ -90,7 +91,10 @@ def list_invoices(
     db: Session, *, vehicle_id: int | None = None, client_id: int | None = None
 ) -> list[Invoice]:
     stmt = select(Invoice).options(
-        selectinload(Invoice.lines), selectinload(Invoice.client), selectinload(Invoice.vehicle)
+        selectinload(Invoice.lines),
+        selectinload(Invoice.client),
+        selectinload(Invoice.vehicle),
+        selectinload(Invoice.rectifies_invoice),
     )
     if vehicle_id is not None:
         stmt = stmt.where(Invoice.vehicle_id == vehicle_id)
@@ -180,6 +184,36 @@ async def issue_invoice(db: Session, invoice_id: int) -> Invoice:
         if quote and quote.status == QuoteStatus.ACCEPTED.value:
             quote_service.mark_quote_invoiced(db, quote.id, invoice_id=invoice.id)
     return get_invoice(db, invoice_id)  # type: ignore[return-value]
+
+
+def create_rectifying_invoice(db: Session, original_invoice_id: int) -> Invoice:
+    original = get_invoice(db, original_invoice_id)
+    if original is None:
+        raise InvoiceValidationError("Invoice not found")
+    if original.status != InvoiceStatus.ISSUED.value:
+        raise InvoiceValidationError("Only issued invoices can be rectified")
+    data = InvoiceCreate(
+        client_id=original.client_id,
+        vehicle_id=original.vehicle_id,
+        quote_id=original.quote_id,
+        with_vat=original.with_vat,
+        vat_rate=original.vat_rate,
+        vat_exempt_reason=original.vat_exempt_reason,
+        notes=f"Rectifica factura {original.number or original.id}",
+        lines=[
+            {
+                "concept": line.concept,
+                "quantity": line.quantity,
+                "unit_price_cents": line.unit_price_cents,
+                "catalog_id": line.catalog_id,
+            }
+            for line in sorted(original.lines, key=lambda item: item.position)
+        ],
+    )
+    invoice = create_invoice(db, data)
+    invoice.rectifies_invoice_id = original.id
+    db.commit()
+    return get_invoice(db, invoice.id)  # type: ignore[return-value]
 
 
 def create_invoice_from_quote(db: Session, quote_id: int) -> Invoice:

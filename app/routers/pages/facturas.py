@@ -180,6 +180,17 @@ async def emitir_factura(invoice_id: int, db: Session = Depends(get_db)):
         return RedirectResponse(f"/facturas/{invoice_id}?error={exc}", status_code=303)
 
 
+@router.post("/facturas/{invoice_id}/rectificar")
+def rectificar_factura(invoice_id: int, db: Session = Depends(get_db)):
+    try:
+        inv = invoice_service.create_rectifying_invoice(db, invoice_id)
+        return RedirectResponse(
+            f"/facturas/{inv.id}?msg=Borrador+de+rectificativa+creado", status_code=303
+        )
+    except Exception as exc:
+        return RedirectResponse(f"/facturas/{invoice_id}?error={exc}", status_code=303)
+
+
 @router.post("/facturas/{invoice_id}/pdf")
 async def factura_generar_pdf(invoice_id: int, db: Session = Depends(get_db)):
     try:
