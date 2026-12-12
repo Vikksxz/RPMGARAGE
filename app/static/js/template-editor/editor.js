@@ -176,7 +176,7 @@ function onPointerDown(e) {
   selectBlock(b.id);
   const mode = handle ? 'resize' : 'move';
   drag = { mode, id: b.id, startX: e.clientX, startY: e.clientY, origX: b.x, origY: b.y, origW: b.w, origH: b.h };
-  box.setPointerCapture(e.pointerId);
+  try { box.setPointerCapture(e.pointerId); } catch {}
   e.preventDefault();
 }
 
