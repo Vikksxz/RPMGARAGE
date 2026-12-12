@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Conversión presupuesto {{ q.number or ('#' ~ q.id) }} - RPMGARAGE{% endblock %}
+{% block page_title %}Borrador de factura desde presupuesto{% endblock %}
+{% block page_subtitle %}<p>Datos preparados para el módulo de facturación.</p>{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="alert" role="status" style="background:var(--accent-dim);border-color:rgba(232,100,10,.4);">
+    Vista técnica temporal: el módulo de Facturas aún no está implementado. Este payload es la ruta de conversión preparada.
+  </div>
+  <div class="panel" style="padding:16px;">
+    <p class="muted" style="margin-bottom:12px;">Presupuesto {{ q.number or ('#' ~ q.id) }} aceptado. Revisa los datos antes de usar el módulo de facturas.</p>
+    <div class="table-wrap">
+      <pre style="white-space:pre-wrap; word-break:break-word; background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--line);">{{ draft | tojson(indent=2) }}</pre>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn" href="/presupuestos/{{ q.id }}">Volver al presupuesto</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

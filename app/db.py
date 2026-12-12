@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Generator
 from pathlib import Path
@@ -41,6 +42,8 @@ def _bundle_root() -> Path:
 
 
 def init_db() -> None:
+    if os.environ.get("RPMGARAGE_SKIP_INIT_DB") == "1":
+        return
     settings.ensure_data_dirs()
     root = _bundle_root()
     alembic_ini = root / "alembic.ini"

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar presupuesto' if quote else 'Nuevo presupuesto' }} - RPMGARAGE{% endblock %}
+{% block page_title %}{{ 'Editar presupuesto' if quote else 'Nuevo presupuesto' }}{% endblock %}
+{% block content %}
+{% set fd = form_data or {} %}
+{% set sel_client = fd.get('client_id', quote.client_id if quote else '') %}
+{% set sel_vehicle = fd.get('vehicle_id', quote.vehicle_id if quote else '') %}
+<div class="panel" style="padding:16px;">
+  {% if error %}<div class="alert error" role="alert" style="margin-bottom:12px;">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ '/presupuestos/' ~ quote.id ~ '/editar' if quote else '/presupuestos/nuevo' }}">
+    <div class="form-grid">
+      <div class="field">
+        <label for="client_id">Cliente</label>
+        <select id="client_id" name="client_id" required>
+          <option value="">Selecciona un cliente</option>
+          {% for c in clients %}
+          <option value="{{ c.id }}" {% if sel_client|string == c.id|string %}selected{% endif %}>{{ c.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="vehicle_id">Vehículo</label>
+        <select id="vehicle_id" name="vehicle_id" required>
+          <option value="">Selecciona un vehículo</option>
+          {% for v in vehicles %}
+          <option value="{{ v.id }}" data-client="{{ v.client_id }}" {% if sel_vehicle|string == v.id|string %}selected{% endif %}>{{ v.plate|plate }} · {{ v.make_model }}</option>
+          {% endfor %}
+        </select>
+        <div class="help" id="vehicle-help">Se filtra por el cliente seleccionado.</div>
+      </div>
+      <div class="field">
+        <label for="valid_until">Válido hasta</label>
+        <input id="valid_until" type="date" name="valid_until" value="{{ fd.get('valid_until', quote.valid_until.isoformat() if quote and quote.valid_until else '') }}">
+      </div>
+      <div class="field">
+        <label for="vat_rate">IVA (%)</label>
+        <input id="vat_rate" type="number" name="vat_rate" min="0" max="100" value="{{ fd.get('vat_rate', quote.vat_rate if quote else 21) }}">
+      </div>
+      <div class="field">
+        <label for="with_vat" style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:13px;color:var(--text);">
+          <input id="with_vat" type="checkbox" name="with_vat" {% if fd.get('with_vat', (not quote) or quote.with_vat) %}checked{% endif %}>
+          Aplicar IVA
+        </label>
+      </div>
+      <div class="field full">
+        <label for="notes">Notas</label>
+        <textarea id="notes" name="notes" rows="2">{{ fd.get('notes', quote.notes if quote else '') }}</textarea>
+      </div>
+    </div>
+
+    <h3 style="margin:16px 0 8px;font-family:'Barlow Condensed',sans-serif;letter-spacing:.04em;">LÍNEAS</h3>
+    <div class="help" id="price-help" style="margin-bottom:8px;">Precio unitario en euros (ej.: 1.234,56). La cantidad se multiplica por el precio unitario.</div>
+    <div class="table-wrap">
+      <table class="table" id="lines-table">
+        <thead><tr><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unitario (€)</th><th></th></tr></thead>
+        <tbody>
+          {% if fd.get('line_concept') %}
+            {% for cpt in fd.get('line_concept', []) %}
+            <tr>
+              <td><input name="line_concept" aria-label="Concepto línea {{ loop.index }}" value="{{ cpt }}" required></td>
+              <td><input class="num" name="line_quantity" aria-label="Cantidad línea {{ loop.index }}" type="number" min="1" value="{{ fd.get('line_quantity', [])[loop.index0] if loop.index0 < fd.get('line_quantity', [])|length else 1 }}" required></td>
+              <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea {{ loop.index }}" inputmode="decimal" value="{{ fd.get('line_unit_price_euros', [])[loop.index0] if loop.index0 < fd.get('line_unit_price_euros', [])|length else '0,00' }}" aria-describedby="price-help" required></td>
+              <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>
+            </tr>
+            {% endfor %}
+          {% elif quote and quote.lines %}
+            {% for line in quote.lines %}
+            <tr>
+              <td><input name="line_concept" aria-label="Concepto línea {{ loop.index }}" value="{{ line.concept }}" required></td>
+              <td><input class="num" name="line_quantity" aria-label="Cantidad línea {{ loop.index }}" type="number" min="1" value="{{ line.quantity }}" required></td>
+              <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea {{ loop.index }}" inputmode="decimal" value="{{ line.unit_price_cents|euros_input }}" aria-describedby="price-help" required></td>
+              <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td><input name="line_concept" aria-label="Concepto línea 1" placeholder="Concepto" required></td>
+              <td><input class="num" name="line_quantity" aria-label="Cantidad línea 1" type="number" min="1" value="1" required></td>
+              <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea 1" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
+              <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:8px;"><button type="button" class="btn btn-sm" onclick="addLine()">Añadir línea</button></div>
+    <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary" type="submit">Guardar presupuesto</button>
+      <a class="btn" href="{{ '/presupuestos/' ~ quote.id if quote else '/presupuestos' }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+<script>
+function renumberLines() {
+  document.querySelectorAll('#lines-table tbody tr').forEach((tr, i) => {
+    const n = i + 1;
+    tr.querySelectorAll('input').forEach(inp => {
+      if (inp.name === 'line_concept') inp.setAttribute('aria-label', `Concepto línea ${n}`);
+      if (inp.name === 'line_quantity') inp.setAttribute('aria-label', `Cantidad línea ${n}`);
+      if (inp.name === 'line_unit_price_euros') inp.setAttribute('aria-label', `Precio unitario línea ${n}`);
+    });
+  });
+}
+function removeLine(btn) {
+  const tbody = document.querySelector('#lines-table tbody');
+  if (tbody.querySelectorAll('tr').length <= 1) return;
+  btn.closest('tr').remove();
+  renumberLines();
+}
+function addLine() {
+  const tbody = document.querySelector('#lines-table tbody');
+  const n = tbody.querySelectorAll('tr').length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input name="line_concept" aria-label="Concepto línea ${n}" placeholder="Concepto" required></td>
+    <td><input class="num" name="line_quantity" aria-label="Cantidad línea ${n}" type="number" min="1" value="1" required></td>
+    <td><input class="num" name="line_unit_price_euros" aria-label="Precio unitario línea ${n}" inputmode="decimal" value="0,00" aria-describedby="price-help" required></td>
+    <td><button type="button" class="btn btn-sm" onclick="removeLine(this)">Quitar</button></td>`;
+  tbody.appendChild(tr);
+}
+function filterVehicles() {
+  const clientId = document.getElementById('client_id').value;
+  const vehicle = document.getElementById('vehicle_id');
+  let visibleSelected = false;
+  [...vehicle.options].forEach(opt => {
+    if (!opt.value) { opt.hidden = false; return; }
+    const show = !clientId || opt.dataset.client === clientId;
+    opt.hidden = !show;
+    if (show && opt.selected) visibleSelected = true;
+  });
+  if (!visibleSelected) vehicle.value = '';
+}
+document.getElementById('client_id').addEventListener('change', filterVehicles);
+filterVehicles();
+</script>
+{% endblock %}

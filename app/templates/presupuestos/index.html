@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Presupuestos - RPMGARAGE{% endblock %}
+{% block page_title %}Presupuestos{% endblock %}
+{% block page_subtitle %}<p>Presupuestos descargables y conversión a factura</p>{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="/presupuestos/nuevo">Nuevo presupuesto</a>{% endblock %}
+{% block content %}
+<div class="stack">
+  {% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+  <div class="panel">
+    {% if quotes %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Número</th><th>Cliente</th><th>Vehículo</th><th>Estado</th><th class="num">Total</th><th>Validez</th><th></th></tr></thead>
+        <tbody>
+          {% for item in quotes %}
+          {% set q = item.quote %}
+          <tr>
+            <td>{{ q.number or ('Borrador #' ~ q.id) }}</td>
+            <td>{{ q.client.full_name if q.client else q.client_id }}</td>
+            <td class="muted">{{ q.vehicle.plate|plate if q.vehicle else '' }} {{ q.vehicle.make_model if q.vehicle else '' }}</td>
+            <td>
+              <span class="badge badge-{{ q.status }}">{{ item.status_label }}</span>
+              {% if item.expired %}<span class="badge badge-expired">Caducado</span>{% endif %}
+            </td>
+            <td class="num">{{ q.total_cents|euros }}</td>
+            <td class="muted">{{ q.valid_until.strftime('%d/%m/%Y') if q.valid_until else '—' }}</td>
+            <td><a class="btn btn-sm" href="/presupuestos/{{ q.id }}" aria-label="Abrir presupuesto {{ q.number or q.id }}">Abrir</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">No hay presupuestos todavía.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
