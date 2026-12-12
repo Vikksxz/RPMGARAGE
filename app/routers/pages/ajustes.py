@@ -311,3 +311,53 @@ def plantilla_preview(kind: str = "invoice"):
     kind = kind if kind in allowed else "invoice"
     doc = _sample_doc(kind)
     return HTMLResponse(render_document_html(doc, show_background=True))
+
+
+@router.post("/ajustes/plantilla/logo")
+async def plantilla_logo_upload(file: UploadFile = File(...)):
+    if file.content_type not in ALLOWED_GUIDE_TYPES:
+        return JSONResponse(
+            {"ok": False, "error": "Formato no válido. Usa JPG, PNG o WebP."},
+            status_code=400,
+        )
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        return JSONResponse({"ok": False, "error": "La imagen supera 10 MB."}, status_code=400)
+    try:
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except (UnidentifiedImageError, OSError):
+        return JSONResponse({"ok": False, "error": "La imagen no se pudo leer."}, status_code=400)
+    # preserve transparency for PNG/WebP logos
+    ext = ALLOWED_GUIDE_TYPES[file.content_type]
+    if ext == "jpg":
+        img = img.convert("RGB")
+    else:
+        img = img.convert("RGBA")
+    img.thumbnail((1200, 600), Image.LANCZOS)
+    settings = get_settings()
+    settings.ensure_data_dirs()
+    name = f"logo.{ext}"
+    out = Path(settings.data_dir) / "templates" / name
+    fmt = "JPEG" if ext == "jpg" else ext.upper()
+    save_kwargs = {"format": fmt}
+    if fmt == "JPEG":
+        save_kwargs["quality"] = 90
+    img.save(out, **save_kwargs)
+
+    layout = load_layout()
+    layout["logo"] = {"image": name}
+    # ensure logo block exists
+    if not any(b.get("type") == "logo" for b in layout.get("blocks", [])):
+        layout.setdefault("blocks", []).insert(0, {
+            "id": "logo", "type": "logo", "x": 15, "y": 5, "w": 35, "h": 18,
+            "font_size": 10, "align": "left", "bold": False, "color": "#1a1d22",
+            "visible": True, "image": name,
+        })
+    else:
+        for b in layout["blocks"]:
+            if b.get("type") == "logo":
+                b["image"] = name
+                b["visible"] = True
+    save_layout(layout)
+    return JSONResponse({"ok": True, "image": name})

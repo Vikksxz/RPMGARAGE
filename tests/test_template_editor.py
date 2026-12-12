@@ -49,3 +49,55 @@ def test_render_hides_invisible_block() -> None:
     }
     html = render_document_html(doc, layout)
     assert "Notas" not in html
+
+
+def test_render_paginates_lines_and_keeps_totals_last() -> None:
+    layout = load_layout()
+    lines = [
+        {"concept": f"Línea {i}", "quantity": 1, "unit_price": "1,00 €", "total": "1,00 €"}
+        for i in range(40)
+    ]
+    doc = {
+        "doc_title": "Factura",
+        "number": "2026-001",
+        "date": "01/01/2026",
+        "client_name": "A",
+        "client_phone": "",
+        "vehicle_plate": "1234 ABC",
+        "vehicle_model": "Seat",
+        "lines": lines,
+        "subtotal": "40,00 €",
+        "vat": "8,40 €",
+        "total": "48,40 €",
+        "vat_label": "Sí (21%)",
+        "notes": "ok",
+    }
+    html = render_document_html(doc, layout)
+    assert html.count('<div class="page">') >= 2
+    assert html.count('class="totals"') == 1
+    assert "Línea 1" in html
+    assert "Línea 39" in html
+
+
+def test_logo_upload_adds_block_and_preview(client: TestClient) -> None:
+    import io
+
+    from PIL import Image
+
+    img = Image.new("RGB", (100, 50), (255, 0, 0))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    res = client.post(
+        "/ajustes/plantilla/logo",
+        files={"file": ("logo.png", buf.getvalue(), "image/png")},
+    )
+    assert res.status_code == 200
+    assert res.json()["ok"] is True
+
+    layout = load_layout()
+    assert any(b["type"] == "logo" for b in layout["blocks"])
+
+    preview = client.get("/ajustes/plantilla/preview?kind=invoice")
+    assert preview.status_code == 200
+    assert "data:image/" in preview.text

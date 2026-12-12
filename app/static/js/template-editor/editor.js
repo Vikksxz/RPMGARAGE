@@ -202,8 +202,27 @@ document.getElementById('btn-upload-guide').addEventListener('click', async () =
   layout.background = layout.background || {};
   layout.background.image = data.image;
   refreshGuide();
-  schedulePreview();
   showMsg('Imagen de guía subida.');
+});
+
+document.getElementById('btn-upload-logo').addEventListener('click', async () => {
+  const input = document.getElementById('logo-file');
+  if (!input.files || !input.files[0]) { showErr('Selecciona un logo.'); return; }
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  showMsg('Subiendo logo...');
+  const res = await fetch('/ajustes/plantilla/logo', { method: 'POST', body: fd });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { showErr(data.error || 'No se pudo subir el logo.'); return; }
+  // server may have added logo block; reload layout
+  const lr = await fetch('/ajustes/plantilla/layout');
+  const fresh = await lr.json();
+  layout.blocks = fresh.blocks;
+  layout.logo = fresh.logo;
+  layout.background = fresh.background || layout.background;
+  if (!selectedId || !getBlock(selectedId)) selectedId = (layout.blocks[0] || {}).id;
+  renderSelect(); renderCanvas(); syncProps(); refreshGuide();
+  showMsg('Logo subido. Guarda la plantilla si ajustas su posición.');
 });
 
 document.getElementById('zoom').addEventListener('change', (e) => {

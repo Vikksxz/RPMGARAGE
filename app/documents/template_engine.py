@@ -142,7 +142,7 @@ def _render_vehicle(block: dict[str, Any], doc: dict[str, Any]) -> str:
     )
 
 
-def _render_lines(block: dict[str, Any], doc: dict[str, Any]) -> str:
+def _lines_rows_html(doc: dict[str, Any]) -> list[str]:
     rows = []
     for line in doc.get("lines", []):
         rows.append(
@@ -153,14 +153,34 @@ def _render_lines(block: dict[str, Any], doc: dict[str, Any]) -> str:
             f'<td class="num">{_esc(line.get("total"))}</td>'
             "</tr>"
         )
-    rows_html = "".join(rows) or '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>'
+    return rows
+
+
+def _render_lines_table(block: dict[str, Any], rows_html: str) -> str:
+    body = rows_html or '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>'
     return (
         f'<div class="block" style="{_block_style(block)}">'
         '<table class="lines"><thead><tr>'
         '<th>Concepto</th><th class="num">Cant.</th>'
         '<th class="num">Precio unit.</th><th class="num">Total</th>'
-        f"</tr></thead><tbody>{rows_html}</tbody></table></div>"
+        f"</tr></thead><tbody>{body}</tbody></table></div>"
     )
+
+
+def _split_line_rows(block: dict[str, Any], rows: list[str]) -> list[list[str]]:
+    # conservative estimate: header + row heights in mm
+    h = max(20.0, float(block.get("h", 100)))
+    row_h = max(7.0, float(block.get("font_size", 10)) * 0.45 + 4.0)
+    first_capacity = max(1, int((h - 10.0) // row_h))
+    cont_capacity = max(1, int((270.0 - float(block.get("y", 15)) - 10.0) // row_h))
+    if len(rows) <= first_capacity:
+        return [rows]
+    chunks = [rows[:first_capacity]]
+    rest = rows[first_capacity:]
+    while rest:
+        chunks.append(rest[:cont_capacity])
+        rest = rest[cont_capacity:]
+    return chunks
 
 
 def _render_totals(block: dict[str, Any], doc: dict[str, Any]) -> str:
@@ -222,7 +242,6 @@ _RENDERERS = {
     "doc_meta": _render_doc_meta,
     "client": _render_client,
     "vehicle": _render_vehicle,
-    "lines": _render_lines,
     "totals": _render_totals,
     "notes": _render_notes,
     "footer": _render_footer,
@@ -235,13 +254,29 @@ def render_document_html(
 ) -> str:
     layout = layout or load_layout()
     bg_css, bg_tag = _background(layout, show_background=show_background)
-    body = []
-    for block in layout.get("blocks", []):
-        if block.get("visible") is False:
-            continue
-        renderer = _RENDERERS.get(str(block.get("type")))
-        if renderer:
-            body.append(renderer(block, doc))
+    blocks = [b for b in layout.get("blocks", []) if b.get("visible") is not False]
+    lines_block = next((b for b in blocks if b.get("type") == "lines"), None)
+    chunks = _split_line_rows(lines_block, _lines_rows_html(doc)) if lines_block else [[]]
+    last = len(chunks) - 1
+    pages: list[str] = []
+    for i, chunk in enumerate(chunks):
+        parts: list[str] = []
+        for block in blocks:
+            btype = str(block.get("type"))
+            if btype == "lines":
+                parts.append(_render_lines_table(block, "".join(chunk)))
+                continue
+            if btype in {"totals", "notes", "footer"}:
+                if i == last:
+                    renderer = _RENDERERS.get(btype)
+                    if renderer:
+                        parts.append(renderer(block, doc))
+                continue
+            if i == 0:
+                renderer = _RENDERERS.get(btype)
+                if renderer:
+                    parts.append(renderer(block, doc))
+        pages.append(f'<div class="page">{bg_tag}{"".join(parts)}</div>')
     fonts_css = _embedded_fonts_css()
     return f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
@@ -250,7 +285,9 @@ def render_document_html(
   @page {{ size: A4; margin: 0; }}
   * {{ box-sizing: border-box; }}
   body {{ margin:0; font-family: Inter, Arial, sans-serif; color:#1a1d22; font-size:12px; }}
-  .page {{ position:relative; width:210mm; height:297mm; overflow:hidden; }}
+  .page {{ position:relative; width:210mm; height:297mm; overflow:hidden;
+    page-break-after: always; }}
+  .page:last-child {{ page-break-after: auto; }}
   .block {{ z-index:1; }}
   {bg_css}
   .issuer-name {{ font-family:"Barlow Condensed",sans-serif; font-size:24px; font-weight:700;
@@ -280,4 +317,4 @@ def render_document_html(
   .footer {{ display:flex; justify-content:space-between; border-top:1px solid #ddd;
     padding-top:2mm; font-size:10px; color:#666; }}
 </style></head>
-<body><div class="page">{bg_tag}{''.join(body)}</div></body></html>"""
+<body>{''.join(pages)}</body></html>"""
