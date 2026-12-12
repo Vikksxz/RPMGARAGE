@@ -87,6 +87,17 @@ def get_invoice(db: Session, invoice_id: int) -> Invoice | None:
     return db.scalar(stmt)
 
 
+def sum_issued_total_cents(
+    db: Session, *, vehicle_id: int | None = None, client_id: int | None = None
+) -> int:
+    stmt = select(Invoice.total_cents).where(Invoice.status == InvoiceStatus.ISSUED.value)
+    if vehicle_id is not None:
+        stmt = stmt.where(Invoice.vehicle_id == vehicle_id)
+    if client_id is not None:
+        stmt = stmt.where(Invoice.client_id == client_id)
+    return sum(db.scalars(stmt))
+
+
 def list_invoices(
     db: Session, *, vehicle_id: int | None = None, client_id: int | None = None
 ) -> list[Invoice]:

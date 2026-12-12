@@ -1,15 +1,94 @@
 {
   "version": 1,
-  "page": {"width_mm": 210, "height_mm": 297, "margin_mm": 0},
-  "background": {"image": null, "opacity": 0.35},
+  "page": {
+    "width_mm": 210,
+    "height_mm": 297,
+    "margin_mm": 0
+  },
+  "background": {
+    "image": null,
+    "opacity": 0.35
+  },
   "blocks": [
-    {"id": "issuer", "type": "issuer", "x": 15, "y": 15, "w": 110, "h": 22, "font_size": 12, "align": "left"},
-    {"id": "doc_meta", "type": "doc_meta", "x": 130, "y": 15, "w": 65, "h": 22, "font_size": 11, "align": "right"},
-    {"id": "client", "type": "client", "x": 15, "y": 45, "w": 88, "h": 24, "font_size": 11, "align": "left"},
-    {"id": "vehicle", "type": "vehicle", "x": 107, "y": 45, "w": 88, "h": 24, "font_size": 11, "align": "left"},
-    {"id": "lines", "type": "lines", "x": 15, "y": 76, "w": 180, "h": 130, "font_size": 10, "align": "left"},
-    {"id": "totals", "type": "totals", "x": 125, "y": 212, "w": 70, "h": 28, "font_size": 11, "align": "right"},
-    {"id": "notes", "type": "notes", "x": 15, "y": 245, "w": 180, "h": 24, "font_size": 10, "align": "left"},
-    {"id": "footer", "type": "footer", "x": 15, "y": 280, "w": 180, "h": 8, "font_size": 9, "align": "left"}
+    {
+      "id": "issuer",
+      "type": "issuer",
+      "x": 15,
+      "y": 15,
+      "w": 110,
+      "h": 28,
+      "font_size": 12,
+      "align": "left"
+    },
+    {
+      "id": "doc_meta",
+      "type": "doc_meta",
+      "x": 130,
+      "y": 15,
+      "w": 65,
+      "h": 22,
+      "font_size": 11,
+      "align": "right"
+    },
+    {
+      "id": "client",
+      "type": "client",
+      "x": 15,
+      "y": 48,
+      "w": 88,
+      "h": 24,
+      "font_size": 11,
+      "align": "left"
+    },
+    {
+      "id": "vehicle",
+      "type": "vehicle",
+      "x": 107,
+      "y": 48,
+      "w": 88,
+      "h": 24,
+      "font_size": 11,
+      "align": "left"
+    },
+    {
+      "id": "lines",
+      "type": "lines",
+      "x": 15,
+      "y": 82,
+      "w": 180,
+      "h": 126,
+      "font_size": 10,
+      "align": "left"
+    },
+    {
+      "id": "totals",
+      "type": "totals",
+      "x": 125,
+      "y": 214,
+      "w": 70,
+      "h": 28,
+      "font_size": 11,
+      "align": "right"
+    },
+    {
+      "id": "notes",
+      "type": "notes",
+      "x": 15,
+      "y": 248,
+      "w": 180,
+      "h": 24,
+      "font_size": 10,
+      "align": "left"
+    },
+    {
+      "id": "footer",
+      "type": "footer",
+      "x": 15,
+      "y": 282,
+      "w": 180,
+      "h": 8,
+      "font_size": 9,
+      "align": "left"
+    }
   ]
 }

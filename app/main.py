@@ -15,6 +15,7 @@ from app.routers.api.v1.invoices import router as invoices_router
 from app.routers.api.v1.quotes import router as quotes_router
 from app.routers.api.v1.service_catalog import router as service_catalog_router
 from app.routers.api.v1.vehicles import router as vehicles_router
+from app.routers.pages.ajustes import router as ajustes_page_router
 from app.routers.pages.citas import router as citas_page_router
 from app.routers.pages.clientes import router as clientes_page_router
 from app.routers.pages.diagnosticos import router as diagnosticos_page_router
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     app.include_router(diagnosticos_page_router, tags=["pages"])
     app.include_router(presupuestos_page_router, tags=["pages"])
     app.include_router(facturas_page_router, tags=["pages"])
+    app.include_router(ajustes_page_router, tags=["pages"])
     return app
 
 

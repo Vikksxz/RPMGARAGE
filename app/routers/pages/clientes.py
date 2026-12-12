@@ -11,11 +11,13 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.schemas.client import ClientCreate
 from app.schemas.vehicle import VehicleCreate
-from app.services import client_service, vehicle_service
+from app.services import client_service, invoice_service, quote_service, vehicle_service
+from app.utils.money import cents_to_euros
 from app.utils.plates import format_plate
 
 MADRID = ZoneInfo("Europe/Madrid")
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+templates.env.filters["euros"] = cents_to_euros
 router = APIRouter()
 
 
@@ -111,6 +113,9 @@ def vehiculo_detail(request: Request, vehicle_id: int, db: Session = Depends(get
                 "status": appt.status,
             }
         )
+    billed_cents = invoice_service.sum_issued_total_cents(db, vehicle_id=vehicle_id)
+    quotes = quote_service.list_quotes(db, vehicle_id=vehicle_id)
+    invoices = invoice_service.list_invoices(db, vehicle_id=vehicle_id)
     return templates.TemplateResponse(
         request,
         "vehiculos/detail.html",
@@ -119,5 +124,8 @@ def vehiculo_detail(request: Request, vehicle_id: int, db: Session = Depends(get
             "vehicle": vehicle,
             "plate_label": format_plate(vehicle.plate),
             "history": items,
+            "billed_cents": billed_cents,
+            "quotes": quotes,
+            "invoices": invoices,
         },
     )

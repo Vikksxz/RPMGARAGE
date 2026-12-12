@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import get_settings
+from app.services import settings_service
 
 DEFAULT_LAYOUT_PATH = Path(__file__).with_name("default_layout.json")
 
@@ -72,12 +73,20 @@ def _block_style(block: dict[str, Any]) -> str:
 
 
 def _render_issuer(block: dict[str, Any], doc: dict[str, Any]) -> str:
-    return (
-        f'<div class="block" style="{_block_style(block)}">'
-        f'<div class="issuer-name">{_esc(doc.get("issuer_name") or "RPMGARAGE")}</div>'
-        f'<div class="muted">{_esc(doc.get("issuer_subtitle") or doc.get("doc_title", ""))}</div>'
-        "</div>"
-    )
+    issuer = settings_service.get_issuer()
+    name = doc.get("issuer_name") or issuer.get("name") or "RPMGARAGE"
+    tax_id = issuer.get("tax_id") or ""
+    address = issuer.get("address") or ""
+    contact = " · ".join([p for p in [issuer.get("phone"), issuer.get("email")] if p])
+    lines = [f'<div class="issuer-name">{_esc(name)}</div>']
+    lines.append(f'<div class="muted">{_esc(doc.get("doc_title", ""))}</div>')
+    if tax_id:
+        lines.append(f'<div class="muted">{_esc(tax_id)}</div>')
+    if address:
+        lines.append(f'<div class="muted">{_esc(address)}</div>')
+    if contact:
+        lines.append(f'<div class="muted">{_esc(contact)}</div>')
+    return f'<div class="block" style="{_block_style(block)}">{"".join(lines)}</div>' 
 
 
 def _render_doc_meta(block: dict[str, Any], doc: dict[str, Any]) -> str:
