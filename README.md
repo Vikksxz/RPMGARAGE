@@ -9,6 +9,8 @@ Citas · Clientes · Diagnósticos · Presupuestos · Facturas
 
 </div>
 
+🌐 Español | [English](README.en.md)
+
 ---
 
 ## Qué es
